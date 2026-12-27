@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -131,7 +132,7 @@ func TestOutageIsOneMessage(t *testing.T) {
 	w := newWorld(t)
 	w.must(w.notify("firing", w.alert("a", "critical", "firing")))
 	w.expect("POST channels/loud/messages")
-	w.contains(`\u003c@7\u003e 🔴 summary a`, `"users":["7"]`, fmt.Sprint(red), "mute1h:")
+	w.contains(`## 🔴 summary a`, `"users":["7"]`, fmt.Sprint(red), "mute1h:")
 	w.must(w.notify("firing", w.alert("a", "critical", "firing"))) // the repeat of Alertmanager: no new message, no call
 	w.expect("PATCH channels/loud/messages/m1")
 	if strings.Contains(w.text(), "users") {
@@ -274,7 +275,7 @@ func TestWarningIsSilentAndMovesWhenWorse(t *testing.T) {
 	}
 	w.must(w.notify("firing", w.alert("a", "warning", "firing"), w.alert("b", "critical", "firing")))
 	w.expect("DELETE channels/quiet/messages/m1", "POST channels/loud/messages")
-	w.contains("🔴 summary b (2 alerts)")
+	w.contains("🔴 summary b")
 }
 
 func TestFailuresAreRepeated(t *testing.T) {
@@ -422,7 +423,7 @@ func TestTexts(t *testing.T) {
 	a := w.alert("a", "critical", "firing")
 	a.Labels["alertname"], a.Labels["node"], a.Annotations["description"] = "NodeDown", "worker-3", "worker-3 is gone for 5 min"
 	w.must(w.notify("firing", a))
-	w.contains("Нода не отвечает · worker-3", "Она зависла", `-# Авария · worker-3 is gone for 5 min`)
+	w.contains("## 🔴 Нода не отвечает", "Она зависла", `-# Авария · worker-3 is gone for 5 min`)
 }
 
 func TestTitleNamesTheObject(t *testing.T) {
@@ -450,14 +451,28 @@ func TestTitleNamesTheObject(t *testing.T) {
 	}
 }
 
+func TestLoudCardSaysItsNameOnce(t *testing.T) {
+	w := newWorld(t)
+	c := &card{ID: "id", Critical: true}
+	a := w.alert("1", "critical", "firing")
+	a.Annotations = map[string]string{"summary": "Node is down"}
+	c.update(notification{Alerts: []alert{a}})
+	m := render(c, languages["en"], w.clock, "7")
+	b, _ := json.Marshal(m.Components)
+	if len(m.Components) != 1 || !strings.HasPrefix(m.Components[0].Components[0].Content, "## 🔴 Node is down") {
+		t.Errorf("the card must start with the name: %s", b)
+	}
+	if n := strings.Count(string(b), "Node is down"); n != 1 {
+		t.Error("name shown", n, "times")
+	}
+	if n := strings.Count(string(b), `\u003c@7\u003e`); n != 1 || !slices.Equal(m.Mentions.Users, []string{"7"}) {
+		t.Error("mentions:", n, m.Mentions.Users)
+	}
+}
+
 func TestLanguage(t *testing.T) {
 	ru, en := languages["ru"], languages["en"]
-	for n, want := range map[int]string{1: "1 алерт", 3: "3 алерта", 5: "5 алертов", 11: "11 алертов", 21: "21 алерт", 112: "112 алертов"} {
-		if got := ru.alerts(n); got != want {
-			t.Error(got, want)
-		}
-	}
-	if en.alerts(21) != "21 alerts" || ru.duration(108*time.Minute) != "1 ч 48 мин" || en.duration(49*time.Hour) != "2 d 1 h" || en.duration(0) != "1 min" {
+	if ru.duration(108*time.Minute) != "1 ч 48 мин" || en.duration(49*time.Hour) != "2 d 1 h" || en.duration(0) != "1 min" {
 		t.Error("words")
 	}
 }

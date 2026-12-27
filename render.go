@@ -136,6 +136,9 @@ func render(c *card, l *language, now time.Time, mention string) message {
 		parts = append(parts, text(fmt.Sprintf("🕑 "+l.lasted, l.duration(c.End.Sub(c.Start)), times)))
 	}
 	if c.open() {
+		if mention != "" { // in the small print: the name of the alert stays the first thing the card and the phone show
+			small += " · <@" + mention + ">"
+		}
 		var row []component
 		for _, x := range []struct{ label, address string }{{l.runbook, first.Annotations["runbook_url"]}, {l.dashboard, first.Annotations["dashboard_url"]}} {
 			if b, ok := link(x.label, x.address); ok {
@@ -155,8 +158,6 @@ func render(c *card, l *language, now time.Time, mention string) message {
 	}
 	m := message{Flags: flagComponents, Mentions: mentions{Parse: []string{}}}
 	if mention != "" {
-		// the first line is also what the phone shows
-		m.Components = append(m.Components, text(fmt.Sprintf("<@%s> %s %s", mention, sign, cut(headline(c, l), 300))))
 		m.Mentions.Users = []string{mention}
 	}
 	if !c.Critical {
@@ -164,18 +165,6 @@ func render(c *card, l *language, now time.Time, mention string) message {
 	}
 	m.Components = append(m.Components, component{Type: typeContainer, Accent: color, Components: parts})
 	return m
-}
-
-// headline is the whole message in one line: what the phone shows.
-func headline(c *card, l *language) string {
-	s := ""
-	if len(c.Alerts) > 0 {
-		s = plain(c.Alerts[0].title(l), 200)
-	}
-	if c.Total > 1 {
-		s = fmt.Sprintf("%s (%s)", s, l.alerts(c.Total))
-	}
-	return s
 }
 
 var noTicks = strings.NewReplacer("`", "'", "\n", " ", "\r", "")

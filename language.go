@@ -13,8 +13,6 @@ type language struct {
 	now, done, past, warning, critical                                   string
 	over, added, denied, failed, gone                                    string
 	day, hour, minute                                                    string
-	slavic                                                               bool // 21, 31 … take the form of 1
-	one, few, many                                                       string
 	texts                                                                map[string]alertText // by alertname
 }
 
@@ -40,24 +38,13 @@ var languages = map[string]*language{
 		now: "Now", done: "Over", past: "Over: ", warning: "Warning, silent", critical: "Outage",
 		over: "🟢 Over: %s (%s)", added: "🔴 New in this outage: %s", denied: "Only the owner may do this.",
 		failed: "Alertmanager did not accept it, see the log of horizon.", gone: "This alert is over already.",
-		day: "d", hour: "h", minute: "min", one: "alert", few: "alerts", many: "alerts"},
+		day: "d", hour: "h", minute: "min"},
 	"ru": {since: "%s, с %s", lasted: "Длилось **%s**, %s", more: "… и ещё %d", muted: "🔕 Заглушено до %s",
 		runbook: "Что делать", dashboard: "Графики", unmute: "Включить", mute1: "На 1 ч", mute8: "На 8 ч",
 		now: "Сейчас", done: "Уже прошло", past: "Прошло: ", warning: "Предупреждение, без звука", critical: "Авария",
 		over: "🟢 Закончилось: %s (%s)", added: "🔴 Новое в этом сбое: %s", denied: "Это может только владелец.",
 		failed: "Alertmanager не принял запрос, подробности в логе horizon.", gone: "Этот алерт уже закончился.",
-		day: "д", hour: "ч", minute: "мин", slavic: true, one: "алерт", few: "алерта", many: "алертов", texts: alertTexts(ruTexts)},
-}
-
-func (l *language) alerts(n int) string {
-	word := l.many
-	switch {
-	case n == 1 || l.slavic && n%10 == 1 && n%100 != 11:
-		word = l.one
-	case n%10 >= 2 && n%10 <= 4 && (n%100 < 12 || n%100 > 14):
-		word = l.few
-	}
-	return fmt.Sprintf("%d %s", n, word)
+		day: "д", hour: "ч", minute: "мин", texts: alertTexts(ruTexts)},
 }
 
 func (l *language) duration(d time.Duration) string {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 (2026-12-28)
+
+- A loud card no longer says its name twice: the line above the card is gone, the mention is in the small print.
+- `lang: ru` knows `KubeAPIWritesFailing` and `KubeAPIServerSilent`.
+
 ## 0.4.1 (2026-12-28)
 
 - `lang: ru` knows `VolumeMedicNodeClosed`.

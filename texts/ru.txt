@@ -56,6 +56,8 @@ KubeClientCertificateExpiration|Скоро истечёт клиентский �
 KubeAggregatedAPIErrors|Дополнительный API Kubernetes отвечает с ошибками|Чаще всего это metrics-server.
 KubeAggregatedAPIDown|Дополнительный API Kubernetes не работает|Чаще всего это metrics-server.
 KubeAPIDown|API Kubernetes недоступен|Кластером нельзя управлять, но запущенные поды продолжают работать.
+KubeAPIWritesFailing|API Kubernetes не может записывать изменения|Кластером нельзя управлять. Чаще всего причина в базе кластера: проверь, нет ли в ней зависшей транзакции.
+KubeAPIServerSilent|Отвечают не все серверы API Kubernetes|Проверь управляющие ноды и базу кластера.
 KubeAPIInstanceUnreachable|Не отвечает один из серверов API Kubernetes|Проверь управляющую ноду.
 KubeAPITerminatedRequests|API Kubernetes обрывает часть запросов|Он перегружен.
 KubeNodeNotReady|Нода не готова|Она зависла, выключена или потеряла сеть.
