@@ -1,5 +1,9 @@
 # Changelog
 
-## 0.0.1 (2026-12-27)
+## 0.1.0 (2026-12-27)
 
+- First version: one Discord card per outage, edited until it is over; critical alerts call the owner, the rest is silent.
+- Buttons that mute the group for 1 or 8 hours and unmute it, only for listed users.
+- State in a ConfigMap, texts in English and Russian, metrics.
+- Helm chart, with rules that send critical alerts past horizon while it is down.
 - Scripts that store the Discord secrets.

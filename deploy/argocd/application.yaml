@@ -1,0 +1,28 @@
+# Argo CD Application: the chart straight from this repository, in the AppProject "horizon" (appproject.yaml).
+# Real values go into a copy outside git (deploy/local/, git-ignored).
+#   kubectl apply -n argocd -f deploy/argocd/appproject.yaml
+#   kubectl apply -n argocd -f deploy/argocd/application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: horizon
+  namespace: argocd
+spec:
+  project: horizon
+  source:
+    repoURL: https://github.com/extoor/horizon.git
+    targetRevision: v0.1.0
+    path: deploy/helm/horizon
+    helm:
+      releaseName: horizon
+      valuesObject:
+        discord:
+          critical: "<channel ID>"
+          warning: "<channel ID>"
+        podMonitor: {enabled: true, labels: {release: prometheus}}
+        rules: {enabled: true, labels: {release: prometheus}}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

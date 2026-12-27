@@ -1,0 +1,23 @@
+# Argo CD AppProject for horizon: only this repository, only its namespace, only the kinds the chart renders.
+#   kubectl apply -n argocd -f deploy/argocd/appproject.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: horizon
+  namespace: argocd
+spec:
+  description: horizon (github.com/extoor/horizon) next to Alertmanager
+  sourceRepos: ['https://github.com/extoor/horizon.git']
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: monitoring
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+    - {group: '', kind: Service}
+    - {group: '', kind: ServiceAccount}
+    - {group: '', kind: ConfigMap}
+    - {group: rbac.authorization.k8s.io, kind: Role}
+    - {group: rbac.authorization.k8s.io, kind: RoleBinding}
+    - {group: networking.k8s.io, kind: NetworkPolicy}
+    - {group: monitoring.coreos.com, kind: PodMonitor}
+    - {group: monitoring.coreos.com, kind: PrometheusRule}

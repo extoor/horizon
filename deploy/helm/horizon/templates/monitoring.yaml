@@ -1,0 +1,39 @@
+{{- with .Values.podMonitor }}{{ if .enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {{- include "hz.monitoring" (dict "root" $ "labels" .labels) | nindent 2 }}
+spec:
+  selector:
+    matchLabels: {{- include "hz.labels" $ | nindent 6 }}
+  podMetricsEndpoints: [{port: http}]
+{{- end }}{{ end }}
+{{- with .Values.rules }}{{ if .enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {{- include "hz.monitoring" (dict "root" $ "labels" .labels) | nindent 2 }}
+spec:
+  groups:
+    - name: horizon
+      rules:
+        # not running, or it refuses what Alertmanager sends (horizon is taken to be its only webhook receiver)
+        - record: horizon:down
+          expr: >-
+            absent(up{namespace="{{ $.Release.Namespace }}", pod=~"horizon-.*"} == 1)
+            or max(increase(alertmanager_notification_requests_failed_total{integration="webhook"}[10m])) > 2
+        # route="direct": to a receiver that does not need horizon
+        - alert: HorizonDown
+          expr: horizon:down
+          for: 5m
+          labels: {severity: critical, route: direct}
+          annotations:
+            summary: horizon does not deliver alerts to Discord, critical ones come as plain text
+        - alert: CriticalWhileHorizonDown
+          expr: >-
+            count by (alertname, namespace, node) (ALERTS{alertstate="firing", severity="critical", route=""{{ with .selector }}, {{ . }}{{ end }}})
+            and on () (count(horizon:down) > 0)
+          for: 3m
+          labels: {severity: critical, route: direct}
+          annotations:
+            summary: '{{ "{{ $labels.alertname }} {{ $labels.namespace }} {{ $labels.node }}" }}'
+{{- end }}{{ end }}

@@ -1,0 +1,57 @@
+# The Helm chart (deploy/helm/horizon): lint, render with the test values and with the defaults, validate against the
+# Kubernetes schemas and the Prometheus operator CRDs, test the alert rules. Only when the chart or this workflow changes; builds nothing.
+name: chart
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/helm/**
+      - .github/workflows/chart.yml
+  pull_request:
+    paths:
+      - deploy/helm/**
+      - .github/workflows/chart.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chart-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  helm:
+    name: helm lint, kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: helm lint and render
+        run: |
+          docker run --rm -v "$PWD/deploy/helm:/charts:ro" --entrypoint sh \
+            alpine/helm:3.22.1@sha256:8191701ad1f82ee3695c87211fcbfe6d7b1bb7df92ac1c8de9ccdb0995a6a2c1 -c '
+            set -e
+            helm lint --strict /charts/horizon >&2
+            helm lint --strict /charts/horizon -f /charts/horizon/ci/test-values.yaml >&2
+            helm template horizon /charts/horizon -n horizon
+            echo ---
+            helm template horizon /charts/horizon -n horizon -f /charts/horizon/ci/test-values.yaml
+          ' > rendered.yaml
+      - name: kubeconform
+        run: |
+          docker run --rm -v "$PWD:/w:ro" \
+            ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e \
+            -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            /w/rendered.yaml
+      - name: promtool test rules
+        run: |
+          mkdir rules
+          yq 'select(.kind == "PrometheusRule") | .spec' rendered.yaml > rules/rules.yaml
+          cp deploy/helm/horizon/ci/rules-test.yaml rules/
+          docker run --rm -v "$PWD/rules:/w:ro" --entrypoint promtool \
+            prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c test rules /w/rules-test.yaml

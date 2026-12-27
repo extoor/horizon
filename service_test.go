@@ -1,0 +1,410 @@
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+)
+
+// world plays Discord and Alertmanager.
+type world struct {
+	t        *testing.T
+	s        *service
+	d        *discord
+	clock    time.Time
+	log      []string // what reached Discord and Alertmanager
+	last     message
+	bodies   []string
+	fail     int // answer the next Discord message with this status
+	active   []string
+	silences int
+}
+
+func newWorld(t *testing.T) *world {
+	w := &world{t: t, clock: time.Date(2026, 1, 2, 14, 0, 0, 0, time.UTC)}
+	srv := httptest.NewServer(http.HandlerFunc(w.serve))
+	t.Cleanup(srv.Close)
+	w.d = &discord{api: srv.URL, token: "TOKEN", http: srv.Client()}
+	w.s = &service{chat: w.d, am: &alertmanager{address: srv.URL, http: srv.Client()}, store: memory{}, lang: languages["en"],
+		now: func() time.Time { return w.clock }, critical: "loud", warning: "quiet", owners: []string{"7"}, secret: "hook"}
+	return w
+}
+
+func (w *world) serve(rw http.ResponseWriter, r *http.Request) {
+	p := strings.TrimPrefix(r.URL.Path, "/")
+	if strings.HasPrefix(p, "channels/") {
+		if r.Header.Get("Authorization") != "Bot TOKEN" {
+			w.t.Error("no bot token")
+		}
+		if w.fail != 0 {
+			rw.WriteHeader(w.fail)
+			w.fail = 0
+			return
+		}
+	}
+	body := new(bytes.Buffer)
+	_, _ = body.ReadFrom(r.Body)
+	w.log = append(w.log, r.Method+" "+p)
+	w.bodies = append(w.bodies, body.String())
+	switch {
+	case strings.HasPrefix(p, "channels/") && r.Method != http.MethodDelete:
+		w.last = message{}
+		if err := json.Unmarshal(body.Bytes(), &w.last); err != nil {
+			w.t.Error(err)
+		}
+		fmt.Fprintf(rw, `{"id":"m%d"}`, len(w.log))
+	case p == "api/v2/alerts":
+		list := []map[string]string{}
+		for _, f := range w.active {
+			list = append(list, map[string]string{"fingerprint": f})
+		}
+		_ = json.NewEncoder(rw).Encode(list)
+	case p == "api/v2/silences":
+		w.silences++
+		fmt.Fprintf(rw, `{"silenceID":"s%d"}`, w.silences)
+	}
+}
+
+func (w *world) expect(want ...string) {
+	w.t.Helper()
+	if fmt.Sprint(w.log) != fmt.Sprint(want) {
+		w.t.Fatalf("got  %v\nwant %v", w.log, want)
+	}
+	w.log = nil
+}
+
+func (w *world) text() string {
+	b, _ := json.Marshal(w.last)
+	return string(b)
+}
+
+func (w *world) contains(parts ...string) {
+	w.t.Helper()
+	for _, p := range parts {
+		if !strings.Contains(w.text(), p) {
+			w.t.Fatalf("no %q in %s", p, w.text())
+		}
+	}
+}
+
+func (w *world) alert(id, severity, status string) alert {
+	a := alert{Status: status, Labels: map[string]string{"alertname": "Alert" + id, "severity": severity}, Fingerprint: id,
+		Annotations: map[string]string{"summary": "summary " + id}, Start: w.clock}
+	if status == "resolved" {
+		a.Start, a.End = w.clock.Add(-108*time.Minute), w.clock
+	}
+	return a
+}
+
+func (w *world) notify(status string, alerts ...alert) error {
+	return w.s.notify(context.Background(), notification{GroupKey: "g", Status: status, GroupLabels: map[string]string{"alertname": "X"}, Alerts: alerts})
+}
+
+func (w *world) must(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) click(user, id string) {
+	i := interaction{ID: "i", Application: "app", Token: "tok", Type: interactionButton}
+	i.Member.User.ID, i.Data.CustomID = user, id
+	w.s.click(context.Background(), i)
+}
+
+const answered = "POST interactions/i/tok/callback"
+
+func TestOutageIsOneMessage(t *testing.T) {
+	w := newWorld(t)
+	w.must(w.notify("firing", w.alert("a", "critical", "firing")))
+	w.expect("POST channels/loud/messages")
+	w.contains(`\u003c@7\u003e 🔴 summary a`, `"users":["7"]`, fmt.Sprint(red), "mute1h:")
+	w.must(w.notify("firing", w.alert("a", "critical", "firing"))) // the repeat of Alertmanager: no new message, no call
+	w.expect("PATCH channels/loud/messages/m1")
+	if strings.Contains(w.text(), "users") {
+		t.Fatal("an edit calls somebody")
+	}
+	w.must(w.notify("firing", w.alert("a", "critical", "firing"), w.alert("b", "critical", "firing"))) // it grew: edit and call
+	w.expect("PATCH channels/loud/messages/m1", "POST channels/loud/messages")
+	w.contains("New in this outage: summary b", `"users":["7"]`)
+	w.must(w.notify("resolved", w.alert("a", "critical", "resolved"), w.alert("b", "critical", "resolved")))
+	w.expect("PATCH channels/loud/messages/m1", "POST channels/loud/messages")
+	w.contains("Over: summary a (1 h 48 min)")
+	if !strings.Contains(w.bodies[len(w.bodies)-2], fmt.Sprint(green)) || strings.Contains(w.bodies[len(w.bodies)-2], "mute") {
+		t.Fatal("the closed card is not green or still has buttons")
+	}
+	w.must(w.notify("resolved", w.alert("a", "critical", "resolved"))) // late repeat
+	w.expect()
+	w.must(w.notify("firing", w.alert("a", "critical", "firing"))) // the next outage is a new card
+	w.expect("POST channels/loud/messages")
+}
+
+func TestReturningAlertCallsAgain(t *testing.T) {
+	w := newWorld(t)
+	a, b := w.alert("a", "critical", "firing"), w.alert("b", "critical", "firing")
+	w.must(w.notify("firing", a, b))
+	w.must(w.notify("firing", a, w.alert("b", "critical", "resolved")))
+	w.expect("POST channels/loud/messages", "PATCH channels/loud/messages/m1")
+	w.must(w.notify("firing", a, b))
+	w.expect("PATCH channels/loud/messages/m1", "POST channels/loud/messages")
+}
+
+func TestConfigMap(t *testing.T) {
+	var saved string
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer sa" {
+			t.Error("no token")
+		}
+		if r.Method == http.MethodPatch {
+			if r.Header.Get("Content-Type") != "application/merge-patch+json" {
+				t.Error(r.Header.Get("Content-Type"))
+			}
+			b := new(bytes.Buffer)
+			_, _ = b.ReadFrom(r.Body)
+			saved = b.String()
+		}
+		fmt.Fprint(rw, cmp.Or(saved, "{}"))
+	}))
+	defer srv.Close()
+	file := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(file, []byte("sa\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := &configMap{address: srv.URL, tokenFile: file, http: srv.Client()}
+	if cards, err := s.load(context.Background()); err != nil || cards != nil {
+		t.Fatal(cards, err) // the empty one of the chart
+	}
+	if err := s.save(context.Background(), []*card{{ID: "x", Key: "g", Message: "m"}}); err != nil {
+		t.Fatal(err)
+	}
+	if cards, err := s.load(context.Background()); err != nil || len(cards) != 1 || cards[0].Message != "m" || !cards[0].open() {
+		t.Fatal(cards, err)
+	}
+}
+
+func TestWarningIsSilentAndMovesWhenWorse(t *testing.T) {
+	w := newWorld(t)
+	w.must(w.notify("firing", w.alert("a", "warning", "firing")))
+	w.expect("POST channels/quiet/messages")
+	if w.last.Flags&flagSilent == 0 || strings.Contains(w.text(), "users") {
+		t.Fatal("a warning must be silent")
+	}
+	w.must(w.notify("firing", w.alert("a", "warning", "firing"), w.alert("b", "critical", "firing")))
+	w.expect("DELETE channels/quiet/messages/m1", "POST channels/loud/messages")
+	w.contains("🔴 summary b (2 alerts)")
+}
+
+func TestFailuresAreRepeated(t *testing.T) {
+	w := newWorld(t)
+	w.fail = 500
+	if w.notify("firing", w.alert("a", "critical", "firing")) == nil {
+		t.Fatal("a lost message must be an error, else Alertmanager does not repeat it")
+	}
+	w.must(w.notify("firing", w.alert("a", "critical", "firing")))
+	w.expect("POST channels/loud/messages")
+	w.fail = 500
+	if w.notify("resolved", w.alert("a", "critical", "resolved")) == nil || !w.s.cards[0].open() {
+		t.Fatal("the card must stay open until Discord has the end")
+	}
+	w.must(w.notify("resolved", w.alert("a", "critical", "resolved")))
+	w.expect("PATCH channels/loud/messages/m1", "POST channels/loud/messages")
+	w.must(w.notify("firing", w.alert("a", "critical", "firing")))
+	w.log, w.fail = nil, 404 // the message was deleted by hand
+	w.must(w.notify("firing", w.alert("a", "critical", "firing")))
+	w.expect("POST channels/loud/messages")
+}
+
+func TestButtons(t *testing.T) {
+	w := newWorld(t)
+	w.must(w.notify("firing", w.alert("a", "critical", "firing")))
+	w.log = nil
+	id := w.s.cards[0].ID
+	w.click("8", "mute1h:"+id)
+	w.expect(answered)
+	if !strings.Contains(w.bodies[len(w.bodies)-1], "Only the owner") {
+		t.Fatal("a stranger got no refusal")
+	}
+	w.click("7", "mute1h:"+id)
+	w.expect(answered, "POST api/v2/silences", "PATCH channels/loud/messages/m1")
+	if b := w.bodies[len(w.bodies)-2]; !strings.Contains(b, `"value":"X"`) || !strings.Contains(b, "2026-01-02T15:00:00Z") {
+		t.Fatal(b)
+	}
+	w.contains("Muted until", "unmute:"+id)
+	w.click("7", "mute1h:"+id) // a double click makes no second silence
+	w.expect(answered)
+	w.click("7", "unmute:"+id)
+	w.expect(answered, "DELETE api/v2/silence/s1", "PATCH channels/loud/messages/m1")
+	w.click("7", "mute1h:gone")
+	w.expect(answered, "POST webhooks/app/tok")
+	w.click("7", "nonsense:"+id)
+	w.expect(answered)
+}
+
+func TestReview(t *testing.T) {
+	w := newWorld(t)
+	w.must(w.s.review(context.Background())) // idle: asks nobody
+	w.expect()
+	w.must(w.notify("firing", w.alert("a", "critical", "firing")))
+	w.click("7", "mute1h:"+w.s.cards[0].ID)
+	w.active, w.log = []string{"a"}, nil
+	w.clock = w.clock.Add(time.Hour)
+	w.must(w.s.review(context.Background()))
+	w.expect("GET api/v2/alerts", "PATCH channels/loud/messages/m1") // the silence ran out
+	w.contains("mute1h:")
+	w.active = nil
+	for range goneAfter - 1 {
+		w.must(w.s.review(context.Background()))
+	}
+	if !w.s.cards[0].open() {
+		t.Fatal("closed too early: Alertmanager may just have started")
+	}
+	w.must(w.s.review(context.Background()))
+	if w.s.cards[0].open() {
+		t.Fatal("still open")
+	}
+}
+
+func TestReceiveNeedsToken(t *testing.T) {
+	w := newWorld(t)
+	good, _ := json.Marshal(notification{GroupKey: "g", Status: "firing", Alerts: []alert{w.alert("a", "critical", "firing")}})
+	for _, c := range []struct {
+		auth, body string
+		want       int
+	}{{"", string(good), 401}, {"Bearer wrong", string(good), 401}, {"Bearer hook", "{", 400}, {"Bearer hook", "{}", 400}, {"Bearer hook", string(good), 200}} {
+		r := httptest.NewRequest(http.MethodPost, "/alerts", strings.NewReader(c.body))
+		r.Header.Set("Authorization", c.auth)
+		rec := httptest.NewRecorder()
+		w.s.receive(rec, r)
+		if rec.Code != c.want {
+			t.Errorf("%q: %d, want %d", c.auth, rec.Code, c.want)
+		}
+	}
+}
+
+func TestRenderIsSafeAndSmall(t *testing.T) {
+	w := newWorld(t)
+	evil := "@everyone <@1> **x** [a](http://b)\n# head " + strings.Repeat("ш", 5000)
+	c := &card{ID: "id", Critical: true}
+	var list []alert
+	for i := range 100 {
+		a := w.alert(fmt.Sprint(i), "critical", "firing")
+		a.Annotations = map[string]string{"summary": evil, "description": evil, "runbook_url": "javascript:alert(1)", "dashboard_url": "https://example.org/d"}
+		list = append(list, a)
+	}
+	c.update(notification{Alerts: list})
+	for _, l := range languages {
+		m := render(c, l, "7")
+		total := 0
+		var walk func([]component)
+		walk = func(cs []component) {
+			for _, x := range cs {
+				total += len([]rune(x.Content))
+				if strings.Contains(x.Content, "@everyone") || strings.Contains(x.Content, "<@1>") || strings.Contains(x.Content, "**x**") || strings.Contains(x.Content, "\n# ") {
+					t.Fatalf("not escaped: %.200s", x.Content)
+				}
+				if strings.HasPrefix(x.URL, "javascript") {
+					t.Fatal("bad link")
+				}
+				walk(x.Components)
+			}
+		}
+		walk(m.Components)
+		if total > 4000 { // the limit of Discord for one message
+			t.Fatal("too long:", total)
+		}
+	}
+	b, _ := json.Marshal([]*card{c})
+	if len(b)*20 > 1<<20 { // room for 20 of the largest outages at once in a ConfigMap
+		t.Fatal("state too big: ", len(b))
+	}
+}
+
+func TestLanguage(t *testing.T) {
+	ru, en := languages["ru"], languages["en"]
+	for n, want := range map[int]string{1: "1 алерт", 3: "3 алерта", 5: "5 алертов", 11: "11 алертов", 21: "21 алерт", 112: "112 алертов"} {
+		if got := ru.alerts(n); got != want {
+			t.Error(got, want)
+		}
+	}
+	if en.alerts(21) != "21 alerts" || ru.duration(108*time.Minute) != "1 ч 48 мин" || en.duration(49*time.Hour) != "2 d 1 h" || en.duration(0) != "1 min" {
+		t.Error("words")
+	}
+}
+
+func TestErrorsHideTheAddress(t *testing.T) {
+	d := &discord{api: "http://127.0.0.1:1", http: &http.Client{Timeout: time.Second}}
+	err := d.answer(context.Background(), interaction{ID: "i", Token: "SECRET"}, "")
+	if err == nil || strings.Contains(err.Error(), "SECRET") {
+		t.Fatal(err)
+	}
+}
+
+func TestGateway(t *testing.T) {
+	beats := make(chan string, 10)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/gateway" {
+			fmt.Fprintf(rw, `{"url":"ws%s"}`, strings.TrimPrefix(srv.URL, "http"))
+			return
+		}
+		ws, err := websocket.Accept(rw, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer ws.CloseNow()
+		ctx := r.Context()
+		_ = wsjson.Write(ctx, ws, map[string]any{"op": opHello, "d": map[string]any{"heartbeat_interval": 1000}})
+		var id struct {
+			Op   int `json:"op"`
+			Data struct {
+				Token   string `json:"token"`
+				Intents int    `json:"intents"`
+			} `json:"d"`
+		}
+		if err := wsjson.Read(ctx, ws, &id); err != nil || id.Op != opIdentify || id.Data.Token != "TOKEN" || id.Data.Intents != 0 {
+			t.Error("identify", err, id.Op)
+		}
+		_ = wsjson.Write(ctx, ws, map[string]any{"op": opEvent, "s": 1, "t": "READY", "d": map[string]any{}})
+		_ = wsjson.Write(ctx, ws, map[string]any{"op": opEvent, "s": 2, "t": "INTERACTION_CREATE", "d": map[string]any{
+			"id": "1", "token": "t", "type": 3, "data": map[string]string{"custom_id": "mute1h:x"}, "member": map[string]any{"user": map[string]string{"id": "7"}}}})
+		var beat struct {
+			Op  int  `json:"op"`
+			Seq *int `json:"d"`
+		}
+		if err := wsjson.Read(ctx, ws, &beat); err == nil && beat.Seq != nil {
+			beats <- fmt.Sprint(beat.Op, " ", *beat.Seq)
+		}
+		_ = wsjson.Write(ctx, ws, map[string]any{"op": opReconnect})
+		<-ctx.Done()
+	}))
+	defer srv.Close()
+	d := &discord{api: srv.URL, token: "TOKEN", http: srv.Client()}
+	clicks := make(chan interaction, 1)
+	err := d.session(context.Background(), func(i interaction) { clicks <- i })
+	if err == nil || !strings.Contains(err.Error(), "connect again") {
+		t.Fatal(err)
+	}
+	if i := <-clicks; i.Member.User.ID != "7" || i.Data.CustomID != "mute1h:x" {
+		t.Fatal(i)
+	}
+	if b := <-beats; b != "1 2" {
+		t.Fatal("heartbeat", b)
+	}
+	if d.connected.Load() {
+		t.Fatal("still marked as connected")
+	}
+}

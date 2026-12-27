@@ -1,0 +1,36 @@
+# promtool test of the rules, rendered with test-values.yaml in the namespace horizon
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: horizon runs, nothing is repeated
+    interval: 1m
+    input_series:
+      - {series: 'up{namespace="horizon", pod="horizon-1"}', values: '1x20'}
+      - {series: 'ALERTS{alertname="NodeDown", node="a", alertstate="firing", severity="critical"}', values: '1x20'}
+    alert_rule_test:
+      - {eval_time: 15m, alertname: HorizonDown}
+      - {eval_time: 15m, alertname: CriticalWhileHorizonDown}
+  - name: horizon is gone, critical alerts go past it
+    interval: 1m
+    input_series:
+      - {series: 'ALERTS{alertname="NodeDown", node="a", alertstate="firing", severity="critical"}', values: '1x20'}
+      - {series: 'ALERTS{alertname="Minor", alertstate="firing", severity="warning"}', values: '1x20'}
+      - {series: 'ALERTS{alertname="Demo", namespace="demo", alertstate="firing", severity="critical"}', values: '1x20'}
+    alert_rule_test: &repeated
+      - eval_time: 15m
+        alertname: HorizonDown
+        exp_alerts:
+          - exp_labels: {severity: critical, route: direct}
+            exp_annotations: {summary: 'horizon does not deliver alerts to Discord, critical ones come as plain text'}
+      - eval_time: 15m
+        alertname: CriticalWhileHorizonDown
+        exp_alerts:
+          - exp_labels: {severity: critical, route: direct, node: a}
+            exp_annotations: {summary: 'NodeDown  a'}
+  - name: horizon runs but refuses the notifications
+    interval: 1m
+    input_series:
+      - {series: 'up{namespace="horizon", pod="horizon-1"}', values: '1x20'}
+      - {series: 'alertmanager_notification_requests_failed_total{integration="webhook"}', values: '0+1x20'}
+      - {series: 'ALERTS{alertname="NodeDown", node="a", alertstate="firing", severity="critical"}', values: '1x20'}
+    alert_rule_test: *repeated

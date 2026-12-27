@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{- include "hz.meta" . | nindent 2 }}
+spec:
+  replicas: 1                  # Alertmanager repeats what was not taken; two copies would answer every click twice
+  strategy: {type: Recreate}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {{- include "hz.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "hz.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: horizon
+      priorityClassName: {{ .Values.priorityClassName }}
+      tolerations:
+        {{- range list "not-ready" "unreachable" }}
+        - {key: node.kubernetes.io/{{ . }}, operator: Exists, effect: NoExecute, tolerationSeconds: {{ $.Values.moveAfter }}}
+        {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: horizon
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}{{ with .Values.image.digest }}@{{ . }}{{ end }}"
+          args:
+            - --critical-channel={{ .Values.discord.critical }}
+            - --warning-channel={{ .Values.discord.warning }}
+            - --owners={{ join "," .Values.discord.owners }}
+            - --alertmanager={{ .Values.alertmanager }}
+            - --lang={{ .Values.lang }}
+            - --log-level={{ .Values.logLevel }}
+            - --listen=:{{ .Values.port }}
+            - --state=horizon
+          env:
+            - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+          ports: [{name: http, containerPort: {{ .Values.port }}}]
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 60
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts: [{name: secret, mountPath: /etc/horizon, readOnly: true}]
+      volumes:
+        - {name: secret, secret: {secretName: {{ .Values.secret }}, defaultMode: 0440}}
+---
+apiVersion: v1
+kind: Service
+metadata: {{- include "hz.meta" . | nindent 2 }}
+spec:
+  selector: {{- include "hz.labels" . | nindent 4 }}
+  ports: [{name: http, port: {{ .Values.port }}, targetPort: http}]
