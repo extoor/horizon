@@ -27,6 +27,9 @@ per outage, with buttons that mute it.
 The buttons work for the owner of the server, or for the users in `discord.owners`. They come over an outgoing connection: nothing
 has to be reachable from the internet. If Discord does not take a message, Alertmanager sends it again.
 
+With `lang: ru` the usual alerts of kube-prometheus-stack get a Russian name and a hint ([texts/ru.txt](texts/ru.txt)); alerts
+it does not know keep their own text.
+
 ## Install
 
 1. [Create an application](https://discord.com/developers/applications) with a bot, copy its token, invite it with the scope `bot`

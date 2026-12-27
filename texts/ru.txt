@@ -1,0 +1,135 @@
+# Alert name | title | hint: what it means, where to look. The original text of the alert is shown below the hint.
+AlertmanagerFailedReload|Alertmanager не принял новые настройки|Работает со старыми. Ошибка в конфигурации, подробности в логе пода.
+AlertmanagerMembersInconsistent|Копии Alertmanager не видят друг друга|Одно уведомление может прийти несколько раз.
+AlertmanagerFailedToSendAlerts|Alertmanager не смог отправить часть уведомлений|Смотрит на последние 15 минут, поэтому может прийти уже после починки. Проверь получателя.
+AlertmanagerClusterFailedToSendAlerts|Alertmanager не может отправлять уведомления|Смотрит на последние 15 минут, поэтому может прийти уже после починки. Проверь получателя.
+AlertmanagerConfigInconsistent|У копий Alertmanager разные настройки|Обычно проходит само после обновления; если нет, перезапусти поды.
+AlertmanagerClusterDown|Не работает половина копий Alertmanager или больше|Уведомления могут не приходить. Посмотри поды и их ноды.
+AlertmanagerClusterCrashlooping|Alertmanager постоянно перезапускается|Уведомления могут не приходить. Причина в логе пода.
+AlertmanagerClusterFailedPeers|Alertmanager потерял связь с другими копиями|Проверь сеть между подами.
+ConfigReloaderSidecarErrors|Настройки мониторинга не перечитываются|Новые правила и адреса не действуют. Смотри лог контейнера config-reloader.
+etcdMembersDown|Не работают узлы etcd|Kubernetes ещё работает, но запас прочности потерян.
+etcdInsufficientMembers|В etcd не хватает узлов|Менять что-либо в кластере нельзя, пока не вернётся большинство узлов.
+etcdNoLeader|У etcd нет лидера|API Kubernetes не работает.
+etcdHighNumberOfLeaderChanges|etcd часто меняет лидера|Обычно виноваты медленный диск или сеть.
+etcdHighNumberOfFailedGRPCRequests|Много ошибок в запросах к etcd|Проверь узлы etcd и сеть между ними.
+etcdGRPCRequestsSlow|etcd отвечает медленно|Обычно виноваты медленный диск или нагрузка.
+etcdMemberCommunicationSlow|Медленная связь между узлами etcd|Проверь сеть.
+etcdHighNumberOfFailedProposals|etcd отклоняет много изменений|Проверь, есть ли у него лидер и все ли узлы на месте.
+etcdHighFsyncDurations|Диск etcd медленно сохраняет данные|Проверь диск и что ещё на него пишет.
+etcdHighCommitDurations|etcd медленно записывает изменения|Проверь диск и что ещё на него пишет.
+etcdDatabaseQuotaLowSpace|База etcd почти заполнена|После заполнения кластер перестанет принимать изменения. Нужны сжатие и дефрагментация.
+etcdExcessiveDatabaseGrowth|База etcd быстро растёт|Проверь, что создаёт так много объектов.
+etcdDatabaseHighFragmentationRatio|База etcd сильно фрагментирована|Нужна дефрагментация.
+TargetDown|Часть метрик не собирается|Под не отвечает или не работает его нода. Другие алерты по этому сервису сейчас могут молчать.
+KubeAPIErrorBudgetBurn|API Kubernetes часто ошибается или отвечает медленно|Проверь управляющие ноды и базу кластера.
+KubeStateMetricsListErrors|kube-state-metrics не может прочитать состояние кластера|Алерты о подах, заданиях и томах могут молчать.
+KubeStateMetricsWatchErrors|kube-state-metrics не может следить за кластером|Алерты о подах, заданиях и томах могут молчать.
+KubeStateMetricsShardingMismatch|kube-state-metrics неверно разделён на части|Часть объектов учитывается дважды или не учитывается.
+KubeStateMetricsShardsMissing|Не хватает частей kube-state-metrics|Часть объектов не видна мониторингу.
+KubePodCrashLooping|Под постоянно падает|Причина обычно в логе прошлого запуска (kubectl logs --previous).
+KubePodNotReady|Под не готов больше 15 минут|Смотри события пода (kubectl describe): образ, том, нода или проверка готовности.
+KubeDeploymentGenerationMismatch|Обновление Deployment не применилось|Похоже на неудачное обновление, которое не откатили.
+KubeDeploymentReplicasMismatch|Работают не все копии Deployment|Посмотри, какой под не поднялся и почему.
+KubeDeploymentRolloutStuck|Обновление Deployment застряло|Новый под не становится готовым. Посмотри его события и лог.
+KubeStatefulSetReplicasMismatch|Работают не все копии StatefulSet|Посмотри, какой под не поднялся. Часто это том или зависшая нода.
+KubeStatefulSetGenerationMismatch|Обновление StatefulSet не применилось|Похоже на неудачное обновление, которое не откатили.
+KubeStatefulSetUpdateNotRolledOut|Обновление StatefulSet не закончилось|Какой-то под не становится готовым и держит остальные.
+KubeDaemonSetRolloutStuck|Обновление DaemonSet застряло|На какой-то ноде под не становится готовым.
+KubeContainerWaiting|Контейнер больше часа не может запуститься|Обычно не скачался образ или не хватает секрета либо настройки.
+KubeDaemonSetNotScheduled|DaemonSet запущен не на всех нодах|Не хватает ресурсов или мешают ограничения ноды.
+KubeDaemonSetMisScheduled|DaemonSet работает там, где не должен|Изменились метки или ограничения ноды.
+KubeJobNotCompleted|Задание выполняется слишком долго|Похоже, оно зависло. Посмотри лог пода.
+KubeJobFailed|Задание упало|Посмотри лог его пода. Алерт горит, пока упавшее задание не удалено, даже если следующие прошли успешно.
+KubeHpaReplicasMismatch|Автомасштабирование не набрало нужное число копий|Новым подам, похоже, не хватает ресурсов.
+KubeHpaMaxedOut|Автомасштабирование упёрлось в максимум|Нагрузка выше, чем разрешено копий. Подними предел или найди причину.
+KubePdbNotEnoughHealthyPods|Здоровых подов меньше, чем требует PodDisruptionBudget|Обслуживание ноды с таким подом будет остановлено.
+KubeCPUOvercommit|Кластеру не хватит процессора, если упадёт нода|Поды заявили больше, чем останется.
+KubeMemoryOvercommit|Кластеру не хватит памяти, если упадёт нода|Поды заявили больше, чем останется: часть из них не запустится.
+KubeCPUQuotaOvercommit|Квоты по процессору больше, чем есть в кластере|
+KubeMemoryQuotaOvercommit|Квоты по памяти больше, чем есть в кластере|
+KubeQuotaExceeded|Namespace превысил свою квоту|Новые поды в нём не создадутся.
+KubePersistentVolumeFillingUp|Том заполняется|Когда место кончится, приложение не сможет писать. Почисти или увеличь том.
+KubePersistentVolumeInodesFillingUp|На томе кончаются inode|Слишком много мелких файлов. Место может ещё быть, а новые файлы уже не создадутся.
+KubePersistentVolumeErrors|Том не создаётся|Проверь хранилище и события тома.
+KubeClientCertificateExpiration|Скоро истечёт клиентский сертификат Kubernetes|После этого его владелец потеряет доступ к API.
+KubeAggregatedAPIErrors|Дополнительный API Kubernetes отвечает с ошибками|Чаще всего это metrics-server.
+KubeAggregatedAPIDown|Дополнительный API Kubernetes не работает|Чаще всего это metrics-server.
+KubeAPIDown|API Kubernetes недоступен|Кластером нельзя управлять, но запущенные поды продолжают работать.
+KubeAPIInstanceUnreachable|Не отвечает один из серверов API Kubernetes|Проверь управляющую ноду.
+KubeAPITerminatedRequests|API Kubernetes обрывает часть запросов|Он перегружен.
+KubeNodeNotReady|Нода не готова|Она зависла, выключена или потеряла сеть.
+KubeNodeUnreachable|Нода недоступна|Её поды переедут на другие ноды, кроме StatefulSet: те ждут её возвращения.
+KubeNodeReadinessFlapping|Нода то готова, то нет|Обычно это сеть, питание или перегрузка.
+KubeletPlegDurationHigh|Kubelet медленно опрашивает контейнеры|Нода перегружена, или контейнеры зависают на диске.
+KubeletPodStartUpLatencyHigh|Поды долго запускаются на ноде|Проверь диск ноды и скачивание образов.
+KubeletClientCertificateExpiration|Скоро истечёт клиентский сертификат kubelet|После этого нода отвалится от кластера.
+KubeletServerCertificateExpiration|Скоро истечёт серверный сертификат kubelet|После этого перестанут работать логи и метрики этой ноды.
+KubeletClientCertificateRenewalErrors|Kubelet не смог обновить клиентский сертификат|Если не починить, нода отвалится от кластера.
+KubeletServerCertificateRenewalErrors|Kubelet не смог обновить серверный сертификат|Если не починить, перестанут работать логи и метрики этой ноды.
+KubeletInstanceUnreachable|Kubelet не отвечает|Нода зависла, выключена или потеряла сеть.
+KubeletDown|Не отвечает ни один kubelet|Скорее всего, сломался сам сбор метрик.
+KubeVersionMismatch|В кластере разные версии Kubernetes|Нормально во время обновления, потом должно пройти.
+KubeClientErrors|Много ошибок в запросах к API Kubernetes|Посмотри лог того, кто их отправляет.
+NodeFilesystemSpaceFillingUp|Диск ноды заполнится в ближайшие сутки|Если место кончится, поды начнут удаляться с ноды.
+NodeFilesystemAlmostOutOfSpace|На диске ноды почти нет места|Обычно виноваты старые образы и логи.
+NodeFilesystemFilesFillingUp|На диске ноды скоро кончатся inode|Слишком много мелких файлов.
+NodeFilesystemAlmostOutOfFiles|На диске ноды почти кончились inode|Новые файлы скоро перестанут создаваться, даже если место есть.
+NodeNetworkReceiveErrs|Много ошибок приёма в сети|Проверь кабель, порт коммутатора и сетевую карту.
+NodeNetworkTransmitErrs|Много ошибок отправки в сети|Проверь кабель, порт коммутатора и сетевую карту.
+NodeHighNumberConntrackEntriesUsed|Таблица соединений почти заполнена|Потом новые соединения начнут теряться.
+NodeTextFileCollectorScrapeError|Сборщик метрик не прочитал файл|Проверь скрипт, который пишет файлы для node-exporter.
+NodeClockSkewDetected|Часы ноды врут|Проверь NTP (chrony или systemd-timesyncd).
+NodeClockNotSynchronising|Часы ноды не синхронизируются|Проверь NTP (chrony или systemd-timesyncd).
+NodeRAIDDegraded|RAID потерял диск|Данные без запаса. Замени диск как можно скорее.
+NodeRAIDDiskFailure|В RAID отказал диск|Проверь массив и замени диск.
+NodeFileDescriptorLimit|Нода скоро упрётся в предел открытых файлов|Какой-то процесс не закрывает файлы.
+NodeSystemSaturation|Нода перегружена|Процессов намного больше, чем успевают ядра. Часто все они ждут диск.
+NodeMemoryMajorPagesFaults|Ноде не хватает памяти, она постоянно читает с диска|Всё на ней работает медленно.
+NodeMemoryHighUtilization|Кончается память|Когда она кончится, система начнёт убивать процессы.
+NodeDiskIOSaturation|Диск не успевает|К нему стоит очередь запросов, всё на нём работает медленно.
+NodeSystemdServiceFailed|Упала служба systemd|Смотри systemctl status и journalctl.
+NodeSystemdServiceCrashlooping|Служба systemd постоянно перезапускается|Причина в journalctl.
+NodeBondingDegraded|Агрегированный сетевой интерфейс потерял линк|Работает через оставшийся. Проверь кабель и порт.
+NodeNetworkInterfaceFlapping|Сетевой интерфейс то поднимается, то падает|Проверь кабель и порт коммутатора.
+PrometheusOperatorListErrors|Prometheus Operator не может прочитать свои объекты|Новые правила и настройки не применятся. Смотри его лог.
+PrometheusOperatorWatchErrors|Prometheus Operator не может следить за своими объектами|Новые правила и настройки могут не примениться. Смотри его лог.
+PrometheusOperatorSyncFailed|Prometheus Operator не применил изменения|Причина в его логе.
+PrometheusOperatorReconcileErrors|Prometheus Operator не может применить изменения|Причина в его логе.
+PrometheusOperatorStatusUpdateErrors|Prometheus Operator не может записать состояние объектов|Причина в его логе.
+PrometheusOperatorNodeLookupErrors|Prometheus Operator не может получить список нод|Причина в его логе.
+PrometheusOperatorNotReady|Prometheus Operator не готов|Новые правила и настройки не применятся.
+PrometheusOperatorRejectedResources|Prometheus Operator отклонил часть правил или настроек|В них ошибка, и они не действуют.
+PrometheusBadConfig|Prometheus не принял новые настройки|Работает со старыми. Подробности в его логе.
+PrometheusSDRefreshFailure|Prometheus не может обновить список целей|Новые поды и хосты могут не попасть в мониторинг.
+PrometheusKubernetesListWatchFailures|Prometheus не получает список целей из Kubernetes|Новые поды могут не попасть в мониторинг.
+PrometheusNotificationQueueRunningFull|Очередь алертов Prometheus скоро переполнится|Он не успевает передавать их в Alertmanager, часть может пропасть.
+PrometheusErrorSendingAlertsToSomeAlertmanagers|Prometheus не передал часть алертов|Одна из копий Alertmanager отвечает с ошибками.
+PrometheusNotConnectedToAlertmanagers|Prometheus не видит Alertmanager|Уведомления сейчас не приходят.
+PrometheusTSDBReloadsFailing|Prometheus не может прочитать свои данные с диска|Проверь его том и лог.
+PrometheusTSDBCompactionsFailing|Prometheus не может сжать свои данные|Часто кончилось место на томе.
+PrometheusNotIngestingSamples|Prometheus не записывает метрики|Алерты сейчас не работают.
+PrometheusDuplicateTimestamps|Prometheus отбрасывает повторные значения|Похоже, одно и то же собирается дважды.
+PrometheusOutOfOrderTimestamps|Prometheus отбрасывает значения с неверным временем|Проверь часы на источнике.
+PrometheusRemoteStorageFailures|Prometheus не может отправить метрики во внешнее хранилище|Проверь приёмник.
+PrometheusRemoteWriteBehind|Prometheus отстаёт с отправкой метрик|Проверь приёмник и сеть.
+PrometheusRemoteWriteDesiredShards|Prometheus не успевает отправлять метрики|Нужно больше потоков, чем разрешено.
+PrometheusRuleFailures|Prometheus не может вычислить часть правил|Эти алерты сейчас не работают. Причина в его логе.
+PrometheusMissingRuleEvaluations|Prometheus не успевает вычислять правила|Алерты могут опаздывать.
+PrometheusTargetLimitHit|Prometheus отбросил цели: превышен их предел|
+PrometheusLabelLimitHit|Prometheus отбросил цели: слишком много меток|
+PrometheusScrapeBodySizeLimitHit|Prometheus отбросил цели: слишком большой ответ|
+PrometheusScrapeSampleLimitHit|Prometheus отбросил цели: слишком много метрик|
+PrometheusTargetSyncFailure|Prometheus не смог обновить список целей|Новые поды и хосты могут не попасть в мониторинг.
+PrometheusHighQueryLoad|Prometheus перегружен запросами|Графики и правила могут тормозить.
+PrometheusErrorSendingAlertsToAnyAlertmanager|Prometheus не может передать алерты в Alertmanager|Часть уведомлений не придёт.
+CNPGBackupTooOld|Нет свежей копии базы PostgreSQL|Последняя полная копия старше 26 часов.
+CNPGBackupFailed|Последняя копия базы PostgreSQL не удалась|Смотри объект Backup и лог базы.
+CNPGBackupMetricsMissing|Нет данных о копиях базы PostgreSQL|Неизвестно, делаются ли они.
+CNPGWALArchivingFailing|PostgreSQL не отправляет журнал в S3|База работает, но восстановить её до последней минуты не получится, а журнал копится на томе.
+CNPGNoPrimary|У PostgreSQL нет рабочего главного сервера|Приложения не могут писать в базу. Посмотри поды базы и их тома.
+CNPGInstanceNotReady|Копия PostgreSQL не готова|База работает, но запас прочности меньше.
+NodeDown|Нода не отвечает|Она зависла, выключена или потеряла сеть. Поды переедут минут через 5, кроме StatefulSet.
+VolumeMedicStuck|Мёртвый том, volume-medic не может его вылечить|Нужно посмотреть вручную: лог volume-medic на этой ноде.
+VolumeDead|У тома пропал диск|Приложение на нём сейчас не работает. volume-medic пересоздаст под, когда хранилище будет готово.
+VolumeMedicMissing|volume-medic работает не на всех нодах|Мёртвые тома на остальных нодах никто не заметит.

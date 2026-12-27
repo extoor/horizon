@@ -85,7 +85,7 @@ func (s *service) notify(ctx context.Context, n notification) error {
 			return err
 		}
 		s.cards = append(s.cards, c)
-		slog.Info("card sent", "card", c.ID, "critical", c.Critical, "alerts", c.Total, "title", c.Alerts[0].title())
+		slog.Info("card sent", "card", c.ID, "critical", c.Critical, "alerts", c.Total, "title", c.Alerts[0].title(s.lang))
 		return s.keep(ctx)
 	}
 	c.update(n)
@@ -95,7 +95,7 @@ func (s *service) notify(ctx context.Context, n notification) error {
 	if news := c.news(); len(news) > 0 { // an edit makes no sound
 		titles := make([]string, 0, len(news))
 		for _, a := range news {
-			titles = append(titles, plain(a.title(), 150))
+			titles = append(titles, plain(a.title(s.lang), 150))
 		}
 		if _, err := s.chat.send(ctx, c.Channel, note(cut(fmt.Sprintf(s.lang.added, strings.Join(titles, "; ")), 1500), s.owner())); err != nil {
 			return err
@@ -149,7 +149,7 @@ func (s *service) finish(ctx context.Context, c *card, n *notification) error {
 	}
 	slog.Info("card closed", "card", c.ID, "lasted", c.End.Sub(c.Start).Round(time.Second))
 	if c.Critical {
-		over := fmt.Sprintf(s.lang.over, plain(c.Alerts[0].title(), 200), s.lang.duration(c.End.Sub(c.Start)))
+		over := fmt.Sprintf(s.lang.over, plain(c.Alerts[0].title(s.lang), 200), s.lang.duration(c.End.Sub(c.Start)))
 		if _, err := s.chat.send(ctx, c.Channel, note(over, "")); err != nil {
 			slog.Warn("closing note not sent", "card", c.ID, "err", err)
 		}

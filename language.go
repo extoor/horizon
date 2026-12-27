@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"strings"
 	"time"
@@ -13,6 +14,23 @@ type language struct {
 	day, hour, minute                                                    string
 	slavic                                                               bool // 21, 31 … take the form of 1
 	one, few, many                                                       string
+	texts                                                                map[string]alertText // by alertname
+}
+
+// alertText replaces the English texts that come with the rules.
+type alertText struct{ title, hint string }
+
+//go:embed texts/ru.txt
+var ruTexts string
+
+func alertTexts(file string) map[string]alertText {
+	out := map[string]alertText{}
+	for line := range strings.Lines(file) {
+		if f := strings.Split(strings.TrimSpace(line), "|"); len(f) == 3 && !strings.HasPrefix(line, "#") {
+			out[f[0]] = alertText{f[1], f[2]}
+		}
+	}
+	return out
 }
 
 var languages = map[string]*language{
@@ -25,7 +43,7 @@ var languages = map[string]*language{
 		runbook: "Что делать", dashboard: "Графики", unmute: "Включить обратно", mute1: "Заглушить на 1 ч", mute8: "Заглушить на 8 ч",
 		over: "🟢 Закончилось: %s (%s)", added: "🔴 Новое в этом сбое: %s", denied: "Это может только владелец.",
 		failed: "Alertmanager не принял запрос, подробности в логе horizon.", gone: "Этот алерт уже закончился.",
-		day: "д", hour: "ч", minute: "мин", slavic: true, one: "алерт", few: "алерта", many: "алертов"},
+		day: "д", hour: "ч", minute: "мин", slavic: true, one: "алерт", few: "алерта", many: "алертов", texts: alertTexts(ruTexts)},
 }
 
 func (l *language) alerts(n int) string {

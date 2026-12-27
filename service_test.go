@@ -332,6 +332,29 @@ func TestRenderIsSafeAndSmall(t *testing.T) {
 	}
 }
 
+func TestTexts(t *testing.T) {
+	lines := 0
+	for line := range strings.Lines(ruTexts) {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		lines++
+		f := strings.Split(strings.TrimSpace(line), "|")
+		if len(f) != 3 || f[0] == "" || f[1] == "" || len([]rune(f[1])) > 90 || strings.HasSuffix(f[1], ".") || f[2] != "" && !strings.HasSuffix(f[2], ".") {
+			t.Errorf("bad line: %s", line)
+		}
+	}
+	if len(languages["ru"].texts) != lines || lines < 100 {
+		t.Error("an alert is there twice or is lost:", len(languages["ru"].texts), lines)
+	}
+	w := newWorld(t)
+	w.s.lang = languages["ru"]
+	a := w.alert("a", "critical", "firing")
+	a.Labels["alertname"], a.Labels["node"], a.Annotations["description"] = "NodeDown", "worker-3", "worker-3 is gone for 5 min"
+	w.must(w.notify("firing", a))
+	w.contains("Нода не отвечает · worker-3", "Она зависла", `\n-# worker-3 is gone for 5 min`)
+}
+
 func TestTitleNamesTheObject(t *testing.T) {
 	const ksm = "prometheus-kube-state-metrics-abc"
 	for _, c := range []struct {
@@ -347,7 +370,7 @@ func TestTitleNamesTheObject(t *testing.T) {
 	} {
 		n := &card{}
 		n.update(notification{Alerts: []alert{{Status: "firing", Labels: c.labels, Annotations: map[string]string{"summary": c.summary}}}})
-		if got := n.Alerts[0].title(); got != c.want {
+		if got := n.Alerts[0].title(languages["en"]); got != c.want {
 			t.Errorf("%q, want %q", got, c.want)
 		}
 	}

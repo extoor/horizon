@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"strings"
@@ -83,7 +84,7 @@ func render(c *card, l *language, mention string) message {
 	case muted:
 		color = grey
 	}
-	title := plain(first.title(), 200)
+	title := plain(first.title(l), 200)
 	if c.Total > 1 {
 		title = fmt.Sprintf("%s (%s)", title, l.alerts(c.Total))
 	}
@@ -107,15 +108,25 @@ func render(c *card, l *language, mention string) message {
 			} else if a.firing() {
 				mark = "🟡"
 			}
-			fmt.Fprintf(&b, "%s %s\n", mark, plain(a.title(), 180))
+			fmt.Fprintf(&b, "%s %s\n", mark, plain(a.title(l), 180))
 		}
 		if c.Total > shown {
 			fmt.Fprintf(&b, l.more, c.Total-shown)
 		}
 		section(strings.TrimSpace(b.String()))
 	}
-	if d := first.Annotations["description"]; d != "" && c.open() {
-		section("> " + plain(d, 600))
+	if c.open() {
+		known, d := l.texts[first.Labels["alertname"]], first.Annotations["description"]
+		switch {
+		case known.title == "" && d != "":
+			section("> " + plain(d, 600))
+		case known.title != "": // the original has the numbers
+			small := "-# " + plain(cmp.Or(d, first.Annotations["summary"], first.Labels["alertname"]), 600)
+			if known.hint != "" {
+				small = "> " + plain(known.hint, 300) + "\n" + small
+			}
+			section(small)
+		}
 	}
 	if muted && c.open() {
 		section(fmt.Sprintf(l.muted, stamp(c.Until, "t")))

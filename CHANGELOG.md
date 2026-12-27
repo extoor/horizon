@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (2026-12-27)
+
+- `lang: ru` names the alerts of kube-prometheus-stack, CloudNativePG and volume-medic in Russian and says what they mean;
+  the original text stays below in small print.
+
 ## 0.1.2 (2026-12-27)
 
 - The rules that send alerts past horizon stop as soon as it delivers again.

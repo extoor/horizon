@@ -31,15 +31,15 @@ func (a alert) firing() bool   { return a.Status == "firing" }
 func (a alert) critical() bool { return a.Labels["severity"] == "critical" }
 
 // title names what is broken: many rules have a summary like "Job failed to complete."
-func (a alert) title() string {
-	s := cmp.Or(a.Annotations["summary"], a.Annotations["message"], a.Labels["alertname"], "alert")
-	if a.Object == "" {
+func (a alert) title(l *language) string {
+	s := cmp.Or(l.texts[a.Labels["alertname"]].title, a.Annotations["summary"], a.Annotations["message"], a.Labels["alertname"], "alert")
+	if a.Object == "" || strings.Contains(s, a.Object[strings.LastIndex(a.Object, "/")+1:]) {
 		return s
 	}
 	return strings.TrimSuffix(strings.TrimSpace(s), ".") + " · " + a.Object
 }
 
-// object finds the thing an alert is about, "" when the summary names it already.
+// object finds the thing an alert is about, "" when no label names it.
 func object(a alert) string {
 	name, spaced := "", true
 	reporter := strings.Contains(a.Labels["pod"], "kube-state-metrics")
@@ -52,10 +52,7 @@ func object(a alert) string {
 		name, spaced = v, l != "node" && l != "instance"
 		break
 	}
-	if name == "" || strings.Contains(a.Annotations["summary"], name) {
-		return ""
-	}
-	if ns := a.Labels["namespace"]; spaced && ns != "" {
+	if ns := a.Labels["namespace"]; spaced && ns != "" && name != "" {
 		name = ns + "/" + name
 	}
 	return cut(name, 150)

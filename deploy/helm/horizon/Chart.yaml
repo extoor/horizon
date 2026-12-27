@@ -2,5 +2,5 @@ apiVersion: v2
 name: horizon
 description: Alerts of Alertmanager as cards in Discord, with buttons that mute them
 type: application
-version: 0.1.2
-appVersion: 0.1.2
+version: 0.2.0
+appVersion: 0.2.0
