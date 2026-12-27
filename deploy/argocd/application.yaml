@@ -11,7 +11,7 @@ spec:
   project: horizon
   source:
     repoURL: https://github.com/extoor/horizon.git
-    targetRevision: v0.4.0
+    targetRevision: v0.4.1
     path: deploy/helm/horizon
     helm:
       releaseName: horizon

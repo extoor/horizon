@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-28)
+
+- `lang: ru` knows `VolumeMedicNodeClosed`.
+
 ## 0.4.0 (2026-12-27)
 
 - Runs without Kubernetes: `--state-file` keeps the open cards in a file, `--healthcheck` is the health check of the container;
