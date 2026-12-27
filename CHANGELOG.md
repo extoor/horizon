@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-27)
+
+- The rules that send alerts past horizon stop as soon as it delivers again.
+- The title names the service of an alert without a pod, node or volume.
+
 ## 0.1.1 (2026-12-27)
 
 - The title names the job, volume, workload, pod or node an alert is about when its summary does not.

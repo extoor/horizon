@@ -42,9 +42,11 @@ func (a alert) title() string {
 // object finds the thing an alert is about, "" when the summary names it already.
 func object(a alert) string {
 	name, spaced := "", true
-	for _, l := range []string{"job_name", "persistentvolumeclaim", "statefulset", "deployment", "daemonset", "horizontalpodautoscaler", "pod", "node", "instance"} {
+	reporter := strings.Contains(a.Labels["pod"], "kube-state-metrics")
+	for _, l := range []string{"job_name", "persistentvolumeclaim", "statefulset", "deployment", "daemonset", "horizontalpodautoscaler", "pod", "node", "instance", "service"} {
 		v := a.Labels[l]
-		if v == "" || l == "pod" && strings.Contains(v, "kube-state-metrics") { // the pod that reports, not the one that is broken
+		// kube-state-metrics only reports: its own pod, address and service are not what is broken
+		if v == "" || reporter && (l == "pod" || l == "instance" || l == "service") {
 			continue
 		}
 		name, spaced = v, l != "node" && l != "instance"

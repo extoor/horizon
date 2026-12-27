@@ -342,7 +342,8 @@ func TestTitleNamesTheObject(t *testing.T) {
 		{"Host is running out of memory.", "Host is running out of memory · worker-1", map[string]string{"instance": "worker-1", "job": "node-exporter"}},
 		{"Node worker-3 does not answer", "Node worker-3 does not answer", map[string]string{"node": "worker-3"}},
 		{"Pod is crash looping.", "Pod is crash looping · shop/web-0", map[string]string{"namespace": "shop", "pod": "web-0"}},
-		{"Something broke.", "Something broke.", map[string]string{"namespace": "shop", "pod": ksm}},
+		{"Something broke.", "Something broke.", map[string]string{"namespace": "shop", "pod": ksm, "instance": "10.0.0.1:8080", "service": "ksm"}},
+		{"Targets are unreachable.", "Targets are unreachable · shop/web", map[string]string{"namespace": "shop", "job": "web", "service": "web"}},
 	} {
 		n := &card{}
 		n.update(notification{Alerts: []alert{{Status: "firing", Labels: c.labels, Annotations: map[string]string{"summary": c.summary}}}})

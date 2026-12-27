@@ -16,11 +16,12 @@ spec:
   groups:
     - name: horizon
       rules:
-        # not running, or it refuses what Alertmanager sends (horizon is taken to be its only webhook receiver)
+        # not running, or it refused what Alertmanager sent and took nothing since (horizon is taken to be its only webhook receiver)
         - record: horizon:down
           expr: >-
             absent(up{namespace="{{ $.Release.Namespace }}", pod=~"horizon-.*"} == 1)
-            or max(increase(alertmanager_notification_requests_failed_total{integration="webhook"}[10m])) > 2
+            or (max(increase(alertmanager_notification_requests_failed_total{integration="webhook"}[3m])) > 1
+            unless on () time() - max(horizon_last_delivery_timestamp_seconds) < 180)
         # route="direct": to a receiver that does not need horizon
         - alert: HorizonDown
           expr: horizon:down

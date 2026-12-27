@@ -34,3 +34,13 @@ tests:
       - {series: 'alertmanager_notification_requests_failed_total{integration="webhook"}', values: '0+1x20'}
       - {series: 'ALERTS{alertname="NodeDown", node="a", alertstate="firing", severity="critical"}', values: '1x20'}
     alert_rule_test: *repeated
+  - name: some notifications failed, but it delivers again
+    interval: 1m
+    input_series:
+      - {series: 'up{namespace="horizon", pod="horizon-1"}', values: '1x20'}
+      - {series: 'alertmanager_notification_requests_failed_total{integration="webhook"}', values: '0+1x20'}
+      - {series: 'horizon_last_delivery_timestamp_seconds', values: '0+60x20'}
+      - {series: 'ALERTS{alertname="NodeDown", node="a", alertstate="firing", severity="critical"}', values: '1x20'}
+    alert_rule_test:
+      - {eval_time: 15m, alertname: HorizonDown}
+      - {eval_time: 15m, alertname: CriticalWhileHorizonDown}
