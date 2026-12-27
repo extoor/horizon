@@ -23,7 +23,7 @@ body{margin:0;background:#1a1a1e;color:#dbdee1;font:16px/1.375 "Helvetica Neue",
 .h time{color:#949ba4;font-size:12px}.c{background:#242429;border:1px solid #33343b;border-left:4px solid;border-radius:8px;padding:14px 16px;margin-top:6px}
 h2{font-size:20px;line-height:1.25;color:#f2f3f5;margin:0 0 6px}hr{border:0;border-top:1px solid #3c3d44;margin:12px 0}
 .t{background:#35363d;border-radius:3px;padding:0 3px}.at{background:#3c4270;color:#c9cdfb;border-radius:3px;padding:0 2px}
-blockquote{margin:0;padding-left:12px;border-left:4px solid #4e5058}.bs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.c>div+div{margin-top:8px}.s{color:#949ba4;font-size:12.5px;margin-top:12px!important}code{background:#1b1b1f;border:1px solid #3c3d44;border-radius:4px;padding:1px 5px;font:14px Menlo,monospace}.bs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .b{background:#3a3b42;color:#fff;border-radius:8px;padding:6px 14px;font-size:14px}</style>
 {{range .}}<div class="n"># {{.Channel}}</div>{{range .Messages}}<div class="m"><img src="{{$.Avatar}}"><div class="w">
 <div class="h"><b>horizon</b><span class="app">APP</span><time>{{.At}}</time></div>{{.Body}}</div></div>{{end}}{{end}}`
@@ -31,6 +31,7 @@ blockquote{margin:0;padding-left:12px;border-left:4px solid #4e5058}.bs{display:
 var (
 	stampMark = regexp.MustCompile(`&lt;t:(\d+):([fRt])&gt;`)
 	boldMark  = regexp.MustCompile(`\*\*(.+?)\*\*`)
+	codeMark  = regexp.MustCompile("`([^`]+)`")
 	escaped   = regexp.MustCompile(`\\(.)`)
 )
 
@@ -66,16 +67,18 @@ func discordHTML(parts []component, now time.Time, ago string) string {
 				}
 				return `<span class="t">` + text + "</span>"
 			})
+			s = codeMark.ReplaceAllString(s, "<code>$1</code>")
 			s = escaped.ReplaceAllString(boldMark.ReplaceAllString(s, "<b>$1</b>"), "$1")
 			s = strings.ReplaceAll(s, "\x01", `<span class="at">@alex</span>`)
-			if quote, ok := strings.CutPrefix(s, "&gt; "); ok {
-				s = "<blockquote>" + quote + "</blockquote>"
-			}
 			if head, ok := strings.CutPrefix(s, "## "); ok {
 				first, rest, _ := strings.Cut(head, "\n")
 				s = "<h2>" + first + "</h2>" + rest
 			}
-			b.WriteString("<div>" + strings.ReplaceAll(s, "\n", "<br>") + "</div>")
+			class := ""
+			if small, ok := strings.CutPrefix(s, "-# "); ok {
+				s, class = small, ` class="s"`
+			}
+			b.WriteString("<div" + class + ">" + strings.ReplaceAll(s, "\n", "<br>") + "</div>")
 		}
 	}
 	return b.String()
@@ -83,22 +86,30 @@ func discordHTML(parts []component, now time.Time, ago string) string {
 
 func TestPictures(t *testing.T) {
 	dir := cmp.Or(os.Getenv("HORIZON_PICTURES"), t.TempDir())
-	texts := map[string]struct{ ago, later, loud, quiet, node, nodeHint, disk, disk2, diskHint string }{
-		"en": {"%d minutes ago", "outages, 23 minutes later", "outages", "warnings", "Node worker-3 does not answer", "11 pods ran on it. They start on other nodes in about 5 minutes.",
-			"Volume data-shop-0 is 91 % full", "Volume data-shop-1 is 88 % full", "At this pace it is full in 2 days."},
-		"ru": {"%d минут назад", "аварии, через 23 минуты", "аварии", "предупреждения", "Нода worker-3 не отвечает", "Её 11 подов поднимутся на других нодах минут через 5.",
-			"Том data-shop-0 заполнен на 91 %", "Том data-shop-1 заполнен на 88 %", "С такой скоростью он заполнится за 2 дня."},
+	// with lang=ru the names and hints come from texts/ru.txt
+	texts := map[string]struct{ ago, later, loud, quiet string }{
+		"en": {"%d minutes ago", "outages, 23 minutes later", "outages", "warnings"},
+		"ru": {"%d минут назад", "аварии, через 23 минуты", "аварии", "предупреждения"},
 	}
 	start := time.Date(2026, 1, 2, 14, 3, 0, 0, time.UTC)
 	for name, x := range texts {
 		l := languages[name]
-		mk := func(status, severity, title, hint string) alert {
-			return alert{Status: status, Labels: map[string]string{"severity": severity}, Start: start, Fingerprint: title, Annotations: map[string]string{
-				"summary": title, "description": hint, "runbook_url": "https://example.org/r", "dashboard_url": "https://example.org/d"}}
+		mk := func(status, name, summary, hint string, labels ...string) alert {
+			a := alert{Status: status, Labels: map[string]string{"alertname": name}, Start: start, Fingerprint: fmt.Sprint(name, labels), Annotations: map[string]string{
+				"summary": summary, "description": hint, "runbook_url": "https://example.org/r", "dashboard_url": "https://example.org/d"}}
+			for i := 0; i < len(labels); i += 2 {
+				a.Labels[labels[i]] = labels[i+1]
+			}
+			return a
+		}
+		volume := func(status, name string) alert {
+			return mk(status, "KubePersistentVolumeFillingUp", "PersistentVolume is filling up.", "Only 9 % of the volume is free.",
+				"severity", "warning", "namespace", "shop", "persistentvolumeclaim", name)
 		}
 		node, disks := &card{ID: "a", Critical: true}, &card{ID: "b", Silence: "s", Until: start.Add(time.Hour)}
-		node.update(notification{Alerts: []alert{mk("firing", "critical", x.node, x.nodeHint)}})
-		disks.update(notification{Alerts: []alert{mk("firing", "warning", x.disk, x.diskHint), mk("firing", "warning", x.disk2, x.diskHint)}})
+		node.update(notification{Alerts: []alert{mk("firing", "NodeDown", "Node does not answer", "No answer for 5 minutes, 11 pods ran on it.",
+			"severity", "critical", "node", "worker-3")}})
+		disks.update(notification{Alerts: []alert{volume("firing", "database-0"), volume("firing", "database-1"), volume("resolved", "uploads")}})
 		over := *node
 		over.End = start.Add(23 * time.Minute)
 		now := start.Add(8 * time.Minute)
@@ -114,10 +125,10 @@ func TestPictures(t *testing.T) {
 			Messages []shownMessage
 		}
 		data := pictures[channel]{
-			{x.loud, []shownMessage{show(start, render(node, l, "1"))}},
-			{x.later, []shownMessage{show(start, render(&over, l, "")),
-				show(over.End, note(fmt.Sprintf(l.over, plain(x.node, 200), l.duration(over.End.Sub(start))), ""))}},
-			{x.quiet, []shownMessage{show(start, render(disks, l, ""))}},
+			{x.loud, []shownMessage{show(start, render(node, l, now, "1"))}},
+			{x.later, []shownMessage{show(start, render(&over, l, now, "")),
+				show(over.End, note(fmt.Sprintf(l.over, plain(node.Alerts[0].title(l), 200), l.duration(over.End.Sub(start))), ""))}},
+			{x.quiet, []shownMessage{show(start, render(disks, l, now, ""))}},
 		}
 		f, err := os.Create(filepath.Join(dir, "cards-"+name+".html"))
 		if err != nil {

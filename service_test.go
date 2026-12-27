@@ -195,6 +195,23 @@ func TestConfigMap(t *testing.T) {
 	}
 }
 
+func TestRefreshAndLongOutage(t *testing.T) {
+	w := newWorld(t)
+	a := w.alert("a", "warning", "firing")
+	a.Labels["pod"], a.Labels["namespace"] = "web-0", "shop"
+	b := a
+	b.Fingerprint = "b" // the same thing reported twice is one line
+	w.must(w.notify("firing", a, b))
+	if n := strings.Count(w.text(), "`web-0`"); n != 1 {
+		t.Fatal("lines:", n, w.text())
+	}
+	w.contains(":t\\u003e")
+	w.log, w.clock = nil, w.clock.Add(30*time.Hour)
+	w.s.refresh(context.Background())
+	w.expect("PATCH channels/quiet/messages/m1")
+	w.contains(":f\\u003e") // days later the time needs its date
+}
+
 func TestWarningIsSilentAndMovesWhenWorse(t *testing.T) {
 	w := newWorld(t)
 	w.must(w.notify("firing", w.alert("a", "warning", "firing")))
@@ -306,7 +323,7 @@ func TestRenderIsSafeAndSmall(t *testing.T) {
 	}
 	c.update(notification{Alerts: list})
 	for _, l := range languages {
-		m := render(c, l, "7")
+		m := render(c, l, w.clock, "7")
 		total := 0
 		var walk func([]component)
 		walk = func(cs []component) {
@@ -352,7 +369,7 @@ func TestTexts(t *testing.T) {
 	a := w.alert("a", "critical", "firing")
 	a.Labels["alertname"], a.Labels["node"], a.Annotations["description"] = "NodeDown", "worker-3", "worker-3 is gone for 5 min"
 	w.must(w.notify("firing", a))
-	w.contains("Нода не отвечает · worker-3", "Она зависла", `\n-# worker-3 is gone for 5 min`)
+	w.contains("Нода не отвечает · worker-3", "Она зависла", `-# Авария · worker-3 is gone for 5 min`)
 }
 
 func TestTitleNamesTheObject(t *testing.T) {
@@ -364,8 +381,10 @@ func TestTitleNamesTheObject(t *testing.T) {
 		{"Job failed to complete.", "Job failed to complete · shop/backup-1", map[string]string{"namespace": "shop", "job_name": "backup-1", "pod": ksm, "instance": "10.0.0.1:8080"}},
 		{"Host is running out of memory.", "Host is running out of memory · worker-1", map[string]string{"instance": "worker-1", "job": "node-exporter"}},
 		{"Node worker-3 does not answer", "Node worker-3 does not answer", map[string]string{"node": "worker-3"}},
+		{"System saturated.", "System saturated · worker-1", map[string]string{"namespace": "monitoring", "pod": "node-exporter-x", "node": "worker-1", "instance": "10.0.0.1:9100"}},
+		{"System saturated.", "System saturated · 10.0.0.1", map[string]string{"namespace": "monitoring", "pod": "node-exporter-x", "instance": "10.0.0.1:9100"}},
 		{"Pod is crash looping.", "Pod is crash looping · shop/web-0", map[string]string{"namespace": "shop", "pod": "web-0"}},
-		{"Something broke.", "Something broke.", map[string]string{"namespace": "shop", "pod": ksm, "instance": "10.0.0.1:8080", "service": "ksm"}},
+		{"Something broke.", "Something broke", map[string]string{"namespace": "shop", "pod": ksm, "instance": "10.0.0.1:8080", "service": "ksm"}},
 		{"Targets are unreachable.", "Targets are unreachable · shop/web", map[string]string{"namespace": "shop", "job": "web", "service": "web"}},
 	} {
 		n := &card{}

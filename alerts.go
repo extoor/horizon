@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"maps"
+	"net"
 	"slices"
 	"strings"
 	"time"
@@ -30,27 +31,36 @@ type alert struct {
 func (a alert) firing() bool   { return a.Status == "firing" }
 func (a alert) critical() bool { return a.Labels["severity"] == "critical" }
 
-// title names what is broken: many rules have a summary like "Job failed to complete."
-func (a alert) title(l *language) string {
+// name says what is wrong, title also with what: many rules have a summary like "Job failed to complete."
+func (a alert) name(l *language) string {
 	s := cmp.Or(l.texts[a.Labels["alertname"]].title, a.Annotations["summary"], a.Annotations["message"], a.Labels["alertname"], "alert")
+	return strings.TrimSuffix(strings.TrimSpace(s), ".")
+}
+
+func (a alert) title(l *language) string {
+	s := a.name(l)
 	if a.Object == "" || strings.Contains(s, a.Object[strings.LastIndex(a.Object, "/")+1:]) {
 		return s
 	}
-	return strings.TrimSuffix(strings.TrimSpace(s), ".") + " · " + a.Object
+	return s + " · " + a.Object
 }
 
 // object finds the thing an alert is about, "" when no label names it.
 func object(a alert) string {
 	name, spaced := "", true
-	reporter := strings.Contains(a.Labels["pod"], "kube-state-metrics")
+	pod := a.Labels["pod"]
+	state, host := strings.Contains(pod, "kube-state-metrics"), strings.Contains(pod, "node-exporter")
 	for _, l := range []string{"job_name", "persistentvolumeclaim", "statefulset", "deployment", "daemonset", "horizontalpodautoscaler", "pod", "node", "instance", "service"} {
 		v := a.Labels[l]
-		// kube-state-metrics only reports: its own pod, address and service are not what is broken
-		if v == "" || reporter && (l == "pod" || l == "instance" || l == "service") {
+		// these only report: the pod of an exporter is not what is broken, for node-exporter it is its host
+		if v == "" || l == "pod" && (state || host) || state && (l == "instance" || l == "service") {
 			continue
 		}
 		name, spaced = v, l != "node" && l != "instance"
 		break
+	}
+	if host, _, err := net.SplitHostPort(name); err == nil {
+		name = host
 	}
 	if ns := a.Labels["namespace"]; spaced && ns != "" && name != "" {
 		name = ns + "/" + name

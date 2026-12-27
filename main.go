@@ -124,6 +124,11 @@ func run(o options) error {
 		s.click(c, i)
 	})
 	slog.Info("started", "version", version, "cards", len(s.cards), "lang", o.lang, "state", cmp.Or(o.state, "memory"))
+	redraw, drawn := context.WithTimeout(ctx, 2*time.Minute)
+	go func() {
+		defer drawn()
+		s.refresh(redraw)
+	}()
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {

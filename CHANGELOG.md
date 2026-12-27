@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2026-12-27)
+
+- Lighter cards: what is wrong and a hint on top, below it the broken things in a list ("now" and "over"), the numbers of the
+  rule in small print; shorter buttons.
+- An alert about a host names the host, not the pod of node-exporter; the same thing reported twice is one line.
+- Times of outages longer than a day have their date.
+- Open cards are drawn again at the start, so that a new version shows them its way.
+
 ## 0.2.0 (2026-12-27)
 
 - `lang: ru` names the alerts of kube-prometheus-stack, CloudNativePG and volume-medic in Russian and says what they mean;

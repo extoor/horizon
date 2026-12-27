@@ -110,7 +110,7 @@ func (s *service) post(ctx context.Context, c *card) error {
 	if c.Critical {
 		mention = s.owner()
 	}
-	id, err := s.chat.send(ctx, c.Channel, render(c, s.lang, mention))
+	id, err := s.chat.send(ctx, c.Channel, render(c, s.lang, s.now(), mention))
 	if err != nil {
 		return err
 	}
@@ -120,7 +120,7 @@ func (s *service) post(ctx context.Context, c *card) error {
 }
 
 func (s *service) redraw(ctx context.Context, c *card) error {
-	err := s.chat.edit(ctx, c.Channel, c.Message, render(c, s.lang, ""))
+	err := s.chat.edit(ctx, c.Channel, c.Message, render(c, s.lang, s.now(), ""))
 	if isStatus(err, http.StatusNotFound) { // somebody deleted the message
 		if !c.open() {
 			return nil
@@ -128,6 +128,18 @@ func (s *service) redraw(ctx context.Context, c *card) error {
 		return s.post(ctx, c)
 	}
 	return err
+}
+
+// refresh draws the open cards again after a start: a new version may show them in another way.
+func (s *service) refresh(ctx context.Context) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.cards {
+		if c.open() {
+			s.log(s.redraw(ctx, c))
+		}
+	}
+	s.log(s.keep(ctx))
 }
 
 func (s *service) finish(ctx context.Context, c *card, n *notification) error {
