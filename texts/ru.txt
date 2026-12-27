@@ -133,3 +133,75 @@ NodeDown|Нода не отвечает|Она зависла, выключен�
 VolumeMedicStuck|Мёртвый том, volume-medic не может его вылечить|Нужно посмотреть вручную: лог volume-medic на этой ноде.
 VolumeDead|У тома пропал диск|Приложение на нём сейчас не работает. volume-medic пересоздаст под, когда хранилище будет готово.
 VolumeMedicMissing|volume-medic работает не на всех нодах|Мёртвые тома на остальных нодах никто не заметит.
+BlackboxProbeFailed|Сайт или сервис не отвечает|Проверка снаружи не прошла. Открой адрес и посмотри, жив ли сервер.
+BlackboxProbeHttpFailure|Сайт отвечает с ошибкой|Сервер на месте, но код ответа не тот. Смотри лог приложения.
+BlackboxConfigurationReloadFailure|Проверка сайтов не приняла новые настройки|Работает со старыми. Подробности в логе blackbox-exporter.
+BlackboxSlowProbe|Сайт или сервис отвечает медленно|Посмотри нагрузку на сервере и сеть до него.
+BlackboxProbeSlowHttp|Сайт отвечает медленно|Посмотри нагрузку на сервере и базу.
+BlackboxProbeSlowPing|Медленный пинг до хоста|Обычно это сеть или перегруженный канал.
+BlackboxSslCertificateWillExpireSoon|Скоро закончится сертификат сайта|Автоматическое продление, похоже, не сработало.
+BlackboxSslCertificateExpired|Сертификат сайта закончился|Браузеры показывают посетителям предупреждение. Продли его.
+HostOutOfMemory|На сервере кончается память|Когда она кончится, система начнёт убивать процессы.
+HostMemoryUnderMemoryPressure|Серверу не хватает памяти|Он часто читает с диска то, что не помещается в память.
+HostUnusualNetworkThroughputIn|Необычно много входящего трафика|Загрузка, копирование или атака.
+HostUnusualNetworkThroughputOut|Необычно много исходящего трафика|Раздача, копирование или утечка.
+HostUnusualDiskReadRate|Необычно много чтения с диска|Часто это резервная копия или тяжёлый запрос к базе.
+HostUnusualDiskWriteRate|Необычно много записи на диск|Часто это резервная копия, логи или база.
+HostOutOfDiskSpace|На сервере почти нет места|Обычно виноваты старые образы, логи и копии.
+HostDiskWillFillIn24Hours|Место на диске кончится за сутки|Если расход не изменится. Посмотри, что растёт.
+HostOutOfInodes|На диске почти кончились inode|Место может быть, но новые файлы не создать. Ищи каталог с множеством мелких файлов.
+HostInodesWillFillIn24Hours|На диске за сутки кончатся inode|Ищи каталог, где копятся мелкие файлы.
+HostFilesystemDeviceError|Файловая система не читается|Диск мог отказать или отключиться. Смотри dmesg.
+HostUnusualDiskReadLatency|Диск медленно читает|Он перегружен или начинает отказывать.
+HostUnusualDiskWriteLatency|Диск медленно пишет|Он перегружен или начинает отказывать.
+HostHighCpuLoad|Процессор сервера загружен|Посмотри, какой процесс его занимает.
+HostCpuStealNoisyNeighbor|Процессорное время забирают соседи|Виртуалке достаётся меньше, чем обещано. Помогает переезд на другой хост.
+HostCpuHighIowait|Процессор ждёт диск|Диск не успевает за нагрузкой.
+HostUnusualDiskIo|Диск перегружен|Посмотри, какой процесс читает или пишет.
+HostContextSwitching|Слишком много переключений между процессами|Обычно слишком много активных потоков.
+HostSwapIsFillingUp|Заполняется swap|Памяти не хватает, сервер будет тормозить.
+HostSystemdServiceCrashed|Служба systemd упала|Смотри systemctl --failed и её лог.
+HostPhysicalComponentTooHot|Сервер перегревается|Проверь вентиляторы и нагрузку.
+HostNodeOvertemperatureAlarm|Критический перегрев сервера|Он может выключиться сам. Проверь охлаждение сейчас.
+HostRaidArrayGotInactive|RAID остановился|Отказало слишком много дисков, данные недоступны.
+HostRaidDiskFailure|В RAID отказал диск|Массив ещё работает, но без запаса. Замени диск.
+HostKernelVersionDeviations|На серверах разные ядра|Часть серверов обновлена, но не перезагружена.
+HostOomKillDetected|Система убила процесс: кончилась память|Имя процесса есть в dmesg.
+HostEdacCorrectableErrorsDetected|Память исправила ошибки|Пока это безопасно, но планка может отказать.
+HostEdacUncorrectableErrorsDetected|В памяти ошибки, которые нельзя исправить|Планку пора менять.
+HostNetworkReceiveErrors|Ошибки приёма на сетевой карте|Проверь кабель, порт и драйвер.
+HostNetworkTransmitErrors|Ошибки отправки на сетевой карте|Проверь кабель, порт и драйвер.
+HostNetworkInterfaceSaturated|Сетевой канал забит|Почти вся его скорость занята.
+HostNetworkBondDegraded|В bond не работает часть каналов|Связь есть, но без запаса.
+HostConntrackLimit|Таблица соединений почти полна|Потом новые соединения будут отбрасываться.
+HostClockSkew|Часы сервера врут|Проверь службу времени.
+HostClockNotSynchronising|Часы сервера не синхронизируются|Проверь службу времени и доступ к серверам NTP.
+HostRequiresReboot|Серверу нужна перезагрузка|Обновления начнут действовать после неё.
+PrometheusJobMissing|Prometheus не следит сам за собой|Его задание пропало из настроек.
+PrometheusTargetMissing|Мониторинг не получает метрики|Программа или хост не отвечает, алертов оттуда тоже не будет.
+PrometheusAllTargetsMissing|Молчит вся группа целей мониторинга|Обычно это сеть, пароль или настройки, а не все хосты сразу.
+PrometheusTargetMissingWithWarmupTime|Мониторинг не получает метрики с работающего хоста|Хост давно включён, а экспортёр молчит.
+PrometheusConfigurationReloadFailure|Prometheus не принял новые настройки|Работает со старыми. Подробности в его логе.
+PrometheusTooManyRestarts|Prometheus часто перезапускается|Причина в его логе, часто не хватает памяти.
+PrometheusAlertmanagerJobMissing|Prometheus не следит за Alertmanager|Его задание пропало из настроек.
+PrometheusAlertmanagerConfigurationReloadFailure|Alertmanager не принял новые настройки|Работает со старыми. Подробности в его логе.
+PrometheusAlertmanagerConfigNotSynced|У копий Alertmanager разные настройки|Проверь, все ли обновлены.
+PrometheusAlertmanagerE2eDeadManSwitch|Проверочный алерт|Он горит всегда и показывает, что алерты доходят.
+PrometheusNotConnectedToAlertmanager|Prometheus не видит Alertmanager|Уведомления сейчас не приходят.
+PrometheusRuleEvaluationFailures|Prometheus не может вычислить часть правил|Эти алерты сейчас не работают. Причина в его логе.
+PrometheusTemplateTextExpansionFailures|Prometheus не может составить текст алерта|Ошибка в шаблоне правила.
+PrometheusRuleEvaluationSlow|Prometheus не успевает вычислять правила|Алерты могут опаздывать.
+PrometheusNotificationsBacklog|В Prometheus копится очередь алертов|Он не успевает передавать их в Alertmanager.
+PrometheusAlertmanagerNotificationFailing|Alertmanager не может отправить уведомления|Один из получателей не отвечает. Смотри лог Alertmanager.
+PrometheusTargetEmpty|У Prometheus пустой список целей|За этой группой сейчас никто не следит.
+PrometheusTargetScrapingSlow|Prometheus медленно собирает метрики|Источник отвечает дольше положенного.
+PrometheusLargeScrape|Источник отдаёт слишком много метрик|Prometheus отбрасывает лишнее.
+PrometheusTargetScrapeDuplicate|Prometheus отбрасывает повторные значения|Похоже, одно и то же собирается дважды.
+PrometheusTsdbCheckpointCreationFailures|Prometheus не может сохранить контрольную точку|Проверь место на диске и лог.
+PrometheusTsdbCheckpointDeletionFailures|Prometheus не может удалить старую контрольную точку|Проверь диск и лог.
+PrometheusTsdbCompactionsFailed|Prometheus не может сжать свои данные|Часто кончилось место на диске.
+PrometheusTsdbHeadTruncationsFailed|Prometheus не может освободить память от старых данных|Проверь диск и лог.
+PrometheusTsdbReloadFailures|Prometheus не может прочитать свои данные с диска|Проверь диск и лог.
+PrometheusTsdbWalCorruptions|Повреждён журнал Prometheus|Часть последних метрик могла пропасть. Проверь диск.
+PrometheusTsdbWalTruncationsFailed|Prometheus не может укоротить свой журнал|Он будет расти. Проверь диск и лог.
+PrometheusTimeseriesCardinality|В Prometheus слишком много рядов метрик|Он ест память. Ищи метрику с меняющимися метками.

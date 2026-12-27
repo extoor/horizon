@@ -27,7 +27,7 @@
 Кнопки працюють для власника сервера або для користувачів з `discord.owners`. Вони приходять вихідним з'єднанням: нічого не треба
 відкривати в інтернет. Якщо Discord не прийняв повідомлення, Alertmanager надішле його ще раз.
 
-З `lang: ru` звичайні алерти kube-prometheus-stack отримують російську назву й підказку ([texts/ru.txt](texts/ru.txt)); невідомі
+З `lang: ru` звичайні алерти kube-prometheus-stack і awesome-prometheus-alerts отримують російську назву й підказку ([texts/ru.txt](texts/ru.txt)); невідомі
 йому алерти зберігають свій текст.
 
 ## Встановлення
@@ -64,6 +64,13 @@ receivers:
     discord_configs:
       - webhook_url_file: /etc/alertmanager/secrets/horizon-direct/url
 ```
+
+## Без Kubernetes
+
+[deploy/compose/compose.yml](deploy/compose/compose.yml) запускає його через docker compose, відкриті картки зберігаються у файлі.
+Кроки 1, 2 і 4 ті самі, адреса `http://horizon:8080/alerts`. Alertmanager має читати копію `webhook-token`.
+Кожному Alertmanager потрібен свій horizon зі своїм ботом: Discord надсилає натискання кнопок усім з'єднанням бота.
+Правила на випадок, коли horizon не працює, є лише в чарті; тут залиште для критичних алертів другого отримувача.
 
 ## Коли не працює сам horizon
 

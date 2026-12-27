@@ -195,6 +195,59 @@ func TestConfigMap(t *testing.T) {
 	}
 }
 
+func TestStateFile(t *testing.T) {
+	ctx, dir := context.Background(), t.TempDir()
+	f := stateFile(filepath.Join(dir, "cards.json"))
+	if cards, err := f.load(ctx); err != nil || len(cards) != 0 {
+		t.Fatal(cards, err) // the first start
+	}
+	for _, m := range []string{"old", "new"} {
+		if err := f.save(ctx, []*card{{ID: "x", Message: m}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if cards, err := f.load(ctx); err != nil || len(cards) != 1 || cards[0].Message != "new" || !cards[0].open() {
+		t.Fatal(cards, err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Error("temporary files stay:", left)
+	}
+	if i, err := os.Stat(string(f)); err != nil || i.Mode().Perm() != 0o600 {
+		t.Error(i.Mode(), err)
+	}
+	if err := os.WriteFile(string(f), []byte("[{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.load(ctx); err == nil {
+		t.Error("a broken file must stop the start, not lose the cards")
+	}
+	if _, err := stateFile(filepath.Join(dir, "missing", "cards.json")).load(ctx); err == nil {
+		t.Error("a folder that cannot be written has to show at the start")
+	}
+}
+
+func TestHealthy(t *testing.T) {
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz" {
+			t.Error(r.URL.Path)
+		}
+		rw.WriteHeader(status)
+	}))
+	listen := srv.URL[strings.LastIndex(srv.URL, ":"):] // like ":8080"
+	if err := healthy(listen); err != nil {
+		t.Error(err)
+	}
+	status = http.StatusInternalServerError
+	if healthy(listen) == nil {
+		t.Error("an error is not healthy")
+	}
+	srv.Close()
+	if healthy(listen) == nil {
+		t.Error("nobody answers")
+	}
+}
+
 func TestRefreshAndLongOutage(t *testing.T) {
 	w := newWorld(t)
 	a := w.alert("a", "warning", "firing")
@@ -385,6 +438,8 @@ func TestTitleNamesTheObject(t *testing.T) {
 		{"System saturated.", "System saturated · 10.0.0.1", map[string]string{"namespace": "monitoring", "pod": "node-exporter-x", "instance": "10.0.0.1:9100"}},
 		{"Pod is crash looping.", "Pod is crash looping · shop/web-0", map[string]string{"namespace": "shop", "pod": "web-0"}},
 		{"Something broke.", "Something broke", map[string]string{"namespace": "shop", "pod": ksm, "instance": "10.0.0.1:8080", "service": "ksm"}},
+		{"Probe failed.", "Probe failed · https://example.org", map[string]string{"instance": "https://example.org/", "job": "blackbox"}},
+		{"Probe failed.", "Probe failed · https://example.org:8443/login", map[string]string{"instance": "https://example.org:8443/login"}},
 		{"Targets are unreachable.", "Targets are unreachable · shop/web", map[string]string{"namespace": "shop", "job": "web", "service": "web"}},
 	} {
 		n := &card{}

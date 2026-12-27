@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-27)
+
+- Runs without Kubernetes: `--state-file` keeps the open cards in a file, `--healthcheck` is the health check of the container;
+  an example for docker compose in `deploy/compose/`.
+- `lang: ru` knows the usual rules for hosts, blackbox-exporter and Prometheus itself (awesome-prometheus-alerts).
+- A probe of blackbox-exporter is named by its whole address (it was cut to "https").
+
 ## 0.3.0 (2026-12-27)
 
 - Lighter cards: what is wrong and a hint on top, below it the broken things in a list ("now" and "over"), the numbers of the

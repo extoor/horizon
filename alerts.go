@@ -59,7 +59,9 @@ func object(a alert) string {
 		name, spaced = v, l != "node" && l != "instance"
 		break
 	}
-	if host, _, err := net.SplitHostPort(name); err == nil {
+	if strings.Contains(name, "://") { // a probe of blackbox-exporter
+		name = strings.TrimSuffix(name, "/")
+	} else if host, _, err := net.SplitHostPort(name); err == nil {
 		name = host
 	}
 	if ns := a.Labels["namespace"]; spaced && ns != "" && name != "" {

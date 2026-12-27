@@ -1,0 +1,32 @@
+# horizon next to Alertmanager in docker compose. Before the first start, in the folder of this file:
+#   install -d -m 700 state secrets        both belong to HORIZON_USER, which reads the tokens and writes the state
+#   secrets/bot-token, secrets/webhook-token   mode 600; the webhook token also goes to Alertmanager, see README
+# .env: HORIZON_USER, HORIZON_CRITICAL_CHANNEL, HORIZON_WARNING_CHANNEL
+services:
+  horizon:
+    image: ghcr.io/extoor/horizon:0.4.0
+    container_name: horizon
+    restart: unless-stopped
+    user: ${HORIZON_USER:-65532:65532}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    pids_limit: 64
+    environment:
+      HORIZON_CRITICAL_CHANNEL: ${HORIZON_CRITICAL_CHANNEL:?channel ID}
+      HORIZON_WARNING_CHANNEL: ${HORIZON_WARNING_CHANNEL:-}
+      HORIZON_ALERTMANAGER: http://alertmanager:9093
+      HORIZON_STATE_FILE: /state/cards.json
+      HORIZON_LANG: ${HORIZON_LANG:-en}
+    volumes:
+      # a missing folder is an error, not a new one that belongs to root
+      - {type: bind, source: ./secrets, target: /etc/horizon, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: ./state, target: /state, bind: {create_host_path: false}}
+    healthcheck:
+      test: [CMD, /horizon, --healthcheck]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+    logging: {driver: json-file, options: {max-size: 5m, max-file: "3"}}
+    # no ports: only Alertmanager talks to it, over the network of the project

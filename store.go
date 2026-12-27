@@ -21,11 +21,45 @@ type store interface {
 	save(context.Context, []*card) error
 }
 
-// memory is for a run outside Kubernetes.
+// memory is for a trial: a restart forgets the open cards.
 type memory struct{}
 
 func (memory) load(context.Context) ([]*card, error) { return nil, nil }
 func (memory) save(context.Context, []*card) error   { return nil }
+
+// stateFile is for a run outside Kubernetes. The file is replaced as a whole, so a crash never leaves half of it.
+type stateFile string
+
+func (f stateFile) load(ctx context.Context) ([]*card, error) {
+	b, err := os.ReadFile(string(f))
+	var cards []*card
+	if err == nil {
+		err = json.Unmarshal(b, &cards)
+	} else if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return cards, f.save(ctx, cards) // a folder without write access shows now, not at the first outage
+}
+
+func (f stateFile) save(_ context.Context, cards []*card) error {
+	b, err := json.Marshal(cards)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(string(f)), ".cards-*") // mode 0600
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // fails after the rename, as it should
+	_, err = tmp.Write(b)
+	if err = errors.Join(err, tmp.Sync(), tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), string(f))
+}
 
 const saDir = "/var/run/secrets/kubernetes.io/serviceaccount"
 

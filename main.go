@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -44,11 +45,20 @@ func main() {
 	flag.StringVar(&o.webhookToken, "webhook-token-file", "/etc/horizon/webhook-token", "file with the token Alertmanager sends")
 	flag.StringVar(&o.namespace, "namespace", env("POD_NAMESPACE", ""), "namespace of the state")
 	flag.StringVar(&o.state, "state", env("HORIZON_STATE", ""), "ConfigMap that keeps the open cards; empty: in memory only")
+	flag.StringVar(&o.stateFile, "state-file", env("HORIZON_STATE_FILE", ""), "file that keeps the open cards outside Kubernetes")
+	check := flag.Bool("healthcheck", false, "ask the running horizon whether it is healthy, for docker")
 	level := flag.String("log-level", env("HORIZON_LOG_LEVEL", "info"), "debug, info, warn, error")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("horizon", version)
+		return
+	}
+	if *check {
+		if err := healthy(o.listen); err != nil {
+			fmt.Fprintln(os.Stderr, "not healthy:", err)
+			os.Exit(1)
+		}
 		return
 	}
 	var lv slog.Level
@@ -64,7 +74,17 @@ func main() {
 }
 
 type options struct {
-	listen, critical, warning, owners, alertmanager, lang, botToken, webhookToken, namespace, state string
+	listen, critical, warning, owners, alertmanager, lang, botToken, webhookToken, namespace, state, stateFile string
+}
+
+func healthy(listen string) error {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return call(ctx, http.DefaultClient, http.MethodGet, "http://"+net.JoinHostPort(cmp.Or(host, "127.0.0.1"), port)+"/healthz", "", nil, nil)
 }
 
 func run(o options) error {
@@ -90,7 +110,12 @@ func run(o options) error {
 	s := &service{chat: d, am: &alertmanager{address: strings.TrimSuffix(o.alertmanager, "/"), http: client}, store: memory{}, lang: lang,
 		now: time.Now, critical: o.critical, warning: cmp.Or(o.warning, o.critical), secret: hook,
 		owners: strings.FieldsFunc(o.owners, func(r rune) bool { return r == ',' || r == ' ' })}
-	if o.state != "" {
+	switch {
+	case o.state != "" && o.stateFile != "":
+		return errors.New("--state and --state-file exclude each other")
+	case o.stateFile != "":
+		s.store = stateFile(o.stateFile)
+	case o.state != "":
 		if s.store, err = newConfigMap(o.namespace, o.state); err != nil {
 			return err
 		}
@@ -123,7 +148,7 @@ func run(o options) error {
 		defer done()
 		s.click(c, i)
 	})
-	slog.Info("started", "version", version, "cards", len(s.cards), "lang", o.lang, "state", cmp.Or(o.state, "memory"))
+	slog.Info("started", "version", version, "cards", len(s.cards), "lang", o.lang, "state", cmp.Or(o.state, o.stateFile, "memory"))
 	redraw, drawn := context.WithTimeout(ctx, 2*time.Minute)
 	go func() {
 		defer drawn()

@@ -27,7 +27,7 @@ per outage, with buttons that mute it.
 The buttons work for the owner of the server, or for the users in `discord.owners`. They come over an outgoing connection: nothing
 has to be reachable from the internet. If Discord does not take a message, Alertmanager sends it again.
 
-With `lang: ru` the usual alerts of kube-prometheus-stack get a Russian name and a hint ([texts/ru.txt](texts/ru.txt)); alerts
+With `lang: ru` the usual alerts of kube-prometheus-stack and awesome-prometheus-alerts get a Russian name and a hint ([texts/ru.txt](texts/ru.txt)); alerts
 it does not know keep their own text.
 
 ## Install
@@ -64,6 +64,13 @@ receivers:
     discord_configs:
       - webhook_url_file: /etc/alertmanager/secrets/horizon-direct/url
 ```
+
+## Without Kubernetes
+
+[deploy/compose/compose.yml](deploy/compose/compose.yml) runs it with docker compose, the open cards are kept in a file. Steps 1, 2
+and 4 are the same, with `http://horizon:8080/alerts` as the address. Alertmanager needs to read a copy of `webhook-token`.
+Every Alertmanager needs its own horizon with its own bot: Discord sends the clicks on buttons to all connections of a bot.
+The rules for a horizon that is down come with the chart; here keep a second receiver for critical alerts.
 
 ## When horizon itself is down
 
