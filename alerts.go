@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -23,13 +24,39 @@ type alert struct {
 	End         time.Time         `json:"endsAt"`
 	Source      string            `json:"generatorURL,omitempty"`
 	Fingerprint string            `json:"fingerprint"`
+	Object      string            `json:"object,omitempty"` // set by update from the labels
 }
 
 func (a alert) firing() bool   { return a.Status == "firing" }
 func (a alert) critical() bool { return a.Labels["severity"] == "critical" }
 
+// title names what is broken: many rules have a summary like "Job failed to complete."
 func (a alert) title() string {
-	return cmp.Or(a.Annotations["summary"], a.Annotations["message"], a.Labels["alertname"], "alert")
+	s := cmp.Or(a.Annotations["summary"], a.Annotations["message"], a.Labels["alertname"], "alert")
+	if a.Object == "" {
+		return s
+	}
+	return strings.TrimSuffix(strings.TrimSpace(s), ".") + " · " + a.Object
+}
+
+// object finds the thing an alert is about, "" when the summary names it already.
+func object(a alert) string {
+	name, spaced := "", true
+	for _, l := range []string{"job_name", "persistentvolumeclaim", "statefulset", "deployment", "daemonset", "horizontalpodautoscaler", "pod", "node", "instance"} {
+		v := a.Labels[l]
+		if v == "" || l == "pod" && strings.Contains(v, "kube-state-metrics") { // the pod that reports, not the one that is broken
+			continue
+		}
+		name, spaced = v, l != "node" && l != "instance"
+		break
+	}
+	if name == "" || strings.Contains(a.Annotations["summary"], name) {
+		return ""
+	}
+	if ns := a.Labels["namespace"]; spaced && ns != "" {
+		name = ns + "/" + name
+	}
+	return cut(name, 150)
 }
 
 // order puts what matters first: firing before resolved, critical before the rest, then the oldest.
@@ -82,6 +109,7 @@ func (c *card) update(n notification) {
 	c.Alerts = sorted[:min(len(sorted), maxKept)]
 	for i := range c.Alerts { // the state goes into a ConfigMap (1 MiB): keep what the card shows
 		a := &c.Alerts[i]
+		a.Object = object(*a)
 		title := keep(a.Annotations, 200, "summary", "message")
 		if i == 0 {
 			maps.Copy(title, keep(a.Annotations, 700, "description", "runbook_url", "dashboard_url"))

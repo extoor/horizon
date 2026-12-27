@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-27)
+
+- The title names the job, volume, workload, pod or node an alert is about when its summary does not.
+
 ## 0.1.0 (2026-12-27)
 
 - First version: one Discord card per outage, edited until it is over; critical alerts call the owner, the rest is silent.

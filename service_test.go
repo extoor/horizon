@@ -332,6 +332,26 @@ func TestRenderIsSafeAndSmall(t *testing.T) {
 	}
 }
 
+func TestTitleNamesTheObject(t *testing.T) {
+	const ksm = "prometheus-kube-state-metrics-abc"
+	for _, c := range []struct {
+		summary, want string
+		labels        map[string]string
+	}{
+		{"Job failed to complete.", "Job failed to complete · shop/backup-1", map[string]string{"namespace": "shop", "job_name": "backup-1", "pod": ksm, "instance": "10.0.0.1:8080"}},
+		{"Host is running out of memory.", "Host is running out of memory · worker-1", map[string]string{"instance": "worker-1", "job": "node-exporter"}},
+		{"Node worker-3 does not answer", "Node worker-3 does not answer", map[string]string{"node": "worker-3"}},
+		{"Pod is crash looping.", "Pod is crash looping · shop/web-0", map[string]string{"namespace": "shop", "pod": "web-0"}},
+		{"Something broke.", "Something broke.", map[string]string{"namespace": "shop", "pod": ksm}},
+	} {
+		n := &card{}
+		n.update(notification{Alerts: []alert{{Status: "firing", Labels: c.labels, Annotations: map[string]string{"summary": c.summary}}}})
+		if got := n.Alerts[0].title(); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+		}
+	}
+}
+
 func TestLanguage(t *testing.T) {
 	ru, en := languages["ru"], languages["en"]
 	for n, want := range map[int]string{1: "1 алерт", 3: "3 алерта", 5: "5 алертов", 11: "11 алертов", 21: "21 алерт", 112: "112 алертов"} {
