@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (2026-12-28)
+
+- Alerts with `severity: info` get a blue card that lists all of them (up to 30), not the first 8.
+- Reports: an info alert with the annotation `report` is a card with that headline and the summary of every alert as a line, without
+  buttons and without an end.
+- The list of a card is cut to the space Discord leaves: a card with many special characters could be too long and was refused.
+
 ## 0.4.3 (2026-12-28)
 
 - An alert with the label `certificate` is named by its certificate.

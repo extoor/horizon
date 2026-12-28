@@ -368,16 +368,24 @@ func TestReceiveNeedsToken(t *testing.T) {
 func TestRenderIsSafeAndSmall(t *testing.T) {
 	w := newWorld(t)
 	evil := "@everyone <@1> **x** [a](http://b)\n# head " + strings.Repeat("ш", 5000)
-	c := &card{ID: "id", Critical: true}
-	var list []alert
-	for i := range 100 {
-		a := w.alert(fmt.Sprint(i), "critical", "firing")
-		a.Annotations = map[string]string{"summary": evil, "description": evil, "runbook_url": "javascript:alert(1)", "dashboard_url": "https://example.org/d"}
-		list = append(list, a)
+	marks := strings.Repeat("_*", 2500) // every character gets a backslash
+	big := func(severity, report, s string) *card {
+		c := &card{ID: "id", Critical: severity == "critical"}
+		var list []alert
+		for i := range 100 {
+			a := w.alert(fmt.Sprint(i), severity, "firing")
+			a.Labels["namespace"], a.Labels["pod"] = "ns", fmt.Sprint(strings.Repeat("p", 120), i)
+			a.Annotations = map[string]string{"summary": fmt.Sprint(i, s), "description": s, "report": report, "runbook_url": "javascript:alert(1)", "dashboard_url": "https://example.org/d"}
+			list = append(list, a)
+		}
+		c.update(notification{Alerts: list})
+		return c
 	}
-	c.update(notification{Alerts: list})
-	for _, l := range languages {
-		m := render(c, l, w.clock, "7")
+	c := big("critical", "", evil)
+	cards := []*card{c, big("info", "", evil), big("info", evil, evil), big("critical", "", marks), big("info", "", marks), big("info", marks, marks)}
+	for i := range 2 * len(cards) {
+		l := languages[[]string{"en", "ru"}[i%2]]
+		m := render(cards[i/2], l, w.clock, "7")
 		total := 0
 		var walk func([]component)
 		walk = func(cs []component) {
@@ -394,12 +402,54 @@ func TestRenderIsSafeAndSmall(t *testing.T) {
 		}
 		walk(m.Components)
 		if total > 4000 { // the limit of Discord for one message
-			t.Fatal("too long:", total)
+			t.Fatal("too long:", i/2, total)
 		}
 	}
 	b, _ := json.Marshal([]*card{c})
 	if len(b)*20 > 1<<20 { // room for 20 of the largest outages at once in a ConfigMap
 		t.Fatal("state too big: ", len(b))
+	}
+}
+
+func TestInfoListsEverything(t *testing.T) {
+	w := newWorld(t)
+	list := make([]alert, 22)
+	for i := range list {
+		list[i] = w.alert(fmt.Sprintf("%02d", 21-i), "info", "firing")
+		list[i].Labels["instance"] = "host"
+	}
+	w.must(w.notify("firing", list...))
+	w.expect("POST channels/quiet/messages")
+	w.contains("summary 00", "summary 21", fmt.Sprint(blue), "mute1h:")
+	if strings.Contains(w.text(), "more") {
+		t.Fatal("a card for information hides alerts")
+	}
+}
+
+func TestReport(t *testing.T) {
+	w := newWorld(t)
+	make22 := func(status string) []alert {
+		list := make([]alert, 22)
+		for i := range list {
+			list[i] = w.alert(fmt.Sprintf("%02d", 21-i), "info", status)
+			list[i].Labels["instance"], list[i].Annotations["report"] = "host", "Daily backups"
+		}
+		return list
+	}
+	w.must(w.notify("firing", make22("firing")...))
+	w.expect("POST channels/quiet/messages")
+	w.contains("## 🔵 Daily backups", `• summary 00\n• summary 01\n`, "• summary 21", fmt.Sprint(blue))
+	before := w.text()
+	for _, s := range []string{"more", "mute1h", "`host`"} {
+		if strings.Contains(before, s) {
+			t.Fatalf("%q in a report", s)
+		}
+	}
+	w.must(w.notify("resolved", make22("resolved")...)) // its end is no news: the card stays as it is, no second message
+	w.expect("PATCH channels/quiet/messages/m1")
+	w.contains("## 🔵 Daily backups", "• summary 21", fmt.Sprint(blue))
+	if strings.Contains(w.text(), "Over") {
+		t.Fatal("a report is over")
 	}
 }
 

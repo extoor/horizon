@@ -30,6 +30,7 @@ type alert struct {
 
 func (a alert) firing() bool   { return a.Status == "firing" }
 func (a alert) critical() bool { return a.Labels["severity"] == "critical" }
+func (a alert) info() bool     { return a.Labels["severity"] == "info" }
 
 // name says what is wrong, title also with what: many rules have a summary like "Job failed to complete."
 func (a alert) name(l *language) string {
@@ -114,6 +115,19 @@ const (
 
 func (c *card) open() bool { return c.End.IsZero() }
 
+// info: nothing is wrong, all alerts of the card only tell something.
+func (c *card) info() bool {
+	return len(c.Alerts) > 0 && !slices.ContainsFunc(c.Alerts, func(a alert) bool { return !a.info() })
+}
+
+// report is the headline of a card that is a report: alerts with severity info and the annotation "report". "" for any other card.
+func (c *card) report() string {
+	if !c.info() {
+		return ""
+	}
+	return c.Alerts[0].Annotations["report"]
+}
+
 func (c *card) update(n notification) {
 	sorted := order(n.Alerts)
 	c.Total = len(sorted)
@@ -123,7 +137,7 @@ func (c *card) update(n notification) {
 		a.Object = object(*a)
 		title := keep(a.Annotations, 200, "summary", "message")
 		if i == 0 {
-			maps.Copy(title, keep(a.Annotations, 700, "description", "runbook_url", "dashboard_url"))
+			maps.Copy(title, keep(a.Annotations, 700, "description", "runbook_url", "dashboard_url", "report"))
 		}
 		a.Annotations, a.Labels, a.Source = title, keep(a.Labels, 200, "alertname", "severity"), ""
 	}

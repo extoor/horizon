@@ -87,9 +87,14 @@ func discordHTML(parts []component, now time.Time, ago string) string {
 func TestPictures(t *testing.T) {
 	dir := cmp.Or(os.Getenv("HORIZON_PICTURES"), t.TempDir())
 	// with lang=ru the names and hints come from texts/ru.txt
-	texts := map[string]struct{ ago, later, loud, quiet string }{
-		"en": {"%d minutes ago", "outages, 23 minutes later", "outages", "warnings"},
-		"ru": {"%d минут назад", "аварии, через 23 минуты", "аварии", "предупреждения"},
+	texts := map[string]struct {
+		ago, later, loud, quiet string
+		report                  []string // headline, description, lines
+	}{
+		"en": {"%d minutes ago", "outages, 23 minutes later", "outages", "warnings",
+			[]string{"Daily backups", "Errors: 0. Deleted: 4 copies, 1 GiB.", "database: newest copy 5 h old, 14 copies, 3 GiB", "files: newest copy 9 h old, 30 copies, 120 GiB", "mail: newest copy 7 h old, 7 copies, 18 GiB"}},
+		"ru": {"%d минут назад", "аварии, через 23 минуты", "аварии", "предупреждения",
+			[]string{"Ежедневный отчёт о бэкапах", "Ошибок: 0. Удалено копий: 4, освобождено 1 ГиБ.", "database: новейшей копии 5 ч, всего 14, 3 ГиБ", "files: новейшей копии 9 ч, всего 30, 120 ГиБ", "mail: новейшей копии 7 ч, всего 7, 18 ГиБ"}},
 	}
 	start := time.Date(2026, 1, 2, 14, 3, 0, 0, time.UTC)
 	for name, x := range texts {
@@ -110,6 +115,14 @@ func TestPictures(t *testing.T) {
 		node.update(notification{Alerts: []alert{mk("firing", "NodeDown", "Node does not answer", "No answer for 5 minutes, 11 pods ran on it.",
 			"severity", "critical", "node", "worker-3")}})
 		disks.update(notification{Alerts: []alert{volume("firing", "database-0"), volume("firing", "database-1"), volume("resolved", "uploads")}})
+		copies := &card{ID: "c"}
+		var daily []alert
+		for _, s := range x.report[2:] {
+			a := mk("firing", "BackupReport", s, x.report[1], "severity", "info")
+			a.Annotations = map[string]string{"summary": s, "description": x.report[1], "report": x.report[0]}
+			daily = append(daily, a)
+		}
+		copies.update(notification{Alerts: daily})
 		over := *node
 		over.End = start.Add(23 * time.Minute)
 		now := start.Add(8 * time.Minute)
@@ -128,7 +141,7 @@ func TestPictures(t *testing.T) {
 			{x.loud, []shownMessage{show(start, render(node, l, now, "1"))}},
 			{x.later, []shownMessage{show(start, render(&over, l, now, "")),
 				show(over.End, note(fmt.Sprintf(l.over, plain(node.Alerts[0].title(l), 200), l.duration(over.End.Sub(start))), "", green))}},
-			{x.quiet, []shownMessage{show(start, render(disks, l, now, ""))}},
+			{x.quiet, []shownMessage{show(start, render(disks, l, now, "")), show(start, render(copies, l, now, ""))}},
 		}
 		f, err := os.Create(filepath.Join(dir, "cards-"+name+".html"))
 		if err != nil {

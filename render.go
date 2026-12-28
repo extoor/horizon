@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -13,12 +15,14 @@ const (
 	yellow = 0xf0b232
 	green  = 0x23a55a
 	grey   = 0x80848e
+	blue   = 0x5865f2
 
 	typeRow, typeButton, typeText, typeSeparator, typeContainer = 1, 2, 10, 14, 17
 	styleGrey, styleLink                                        = 2, 5
 
 	flagEphemeral, flagSilent, flagComponents = 1 << 6, 1 << 12, 1 << 15
-	shown                                     = 8 // alerts listed on a card
+	shown                                     = 8    // alerts listed on a card, all of them (up to maxKept) when they only inform
+	room                                      = 3600 // characters of a card, the limit of Discord is 4000; the rest is for times and headings
 )
 
 // component is a part of a Discord message ("Components V2").
@@ -67,6 +71,17 @@ func link(label, address string) (component, bool) {
 	return component{Type: typeButton, Style: styleLink, Label: label, URL: address}, ok
 }
 
+func links(a alert, l *language) (row []component) {
+	for _, x := range []struct{ label, address string }{{l.runbook, a.Annotations["runbook_url"]}, {l.dashboard, a.Annotations["dashboard_url"]}} {
+		if b, ok := link(x.label, x.address); ok {
+			row = append(row, b)
+		}
+	}
+	return row
+}
+
+func size(s string) int { return utf8.RuneCountInString(s) }
+
 // clock is the style of a time: with the date when it is not from the last day.
 func clock(ago time.Duration) string {
 	if ago >= 20*time.Hour {
@@ -77,13 +92,19 @@ func clock(ago time.Duration) string {
 
 // render draws a card as it is now. mention is the user to call, "" for none (an edit never calls anybody).
 func render(c *card, l *language, now time.Time, mention string) message {
+	if title := c.report(); title != "" {
+		return report(c, l, title)
+	}
 	first := alert{}
 	if len(c.Alerts) > 0 {
 		first = c.Alerts[0]
 	}
 	color, sign := yellow, "🟡"
-	if c.Critical {
+	switch {
+	case c.Critical:
 		color, sign = red, "🔴"
+	case c.info():
+		color, sign = blue, "🔵"
 	}
 	muted := c.Silence != ""
 	switch {
@@ -94,8 +115,11 @@ func render(c *card, l *language, now time.Time, mention string) message {
 	}
 	known := l.texts[first.Labels["alertname"]]
 	small := l.warning
-	if c.Critical {
+	switch {
+	case c.Critical:
 		small = l.critical
+	case c.info():
+		small = l.info
 	}
 	past := ""
 	if !c.open() {
@@ -118,7 +142,7 @@ func render(c *card, l *language, now time.Time, mention string) message {
 	}
 	parts := []component{text(head)}
 	section := func(s string) { parts = append(parts, component{Type: typeSeparator}, text(s)) }
-	if s := objects(c, l); s != "" {
+	if s := objects(c, l, room-size(head)-size(small)); s != "" {
 		section(s)
 	}
 	if c.open() {
@@ -139,12 +163,7 @@ func render(c *card, l *language, now time.Time, mention string) message {
 		if mention != "" { // in the small print: the name of the alert stays the first thing the card and the phone show
 			small += " · <@" + mention + ">"
 		}
-		var row []component
-		for _, x := range []struct{ label, address string }{{l.runbook, first.Annotations["runbook_url"]}, {l.dashboard, first.Annotations["dashboard_url"]}} {
-			if b, ok := link(x.label, x.address); ok {
-				row = append(row, b)
-			}
-		}
+		row := links(first, l)
 		button := func(label, id string) {
 			row = append(row, component{Type: typeButton, Style: styleGrey, Label: label, CustomID: id + ":" + c.ID})
 		}
@@ -167,17 +186,51 @@ func render(c *card, l *language, now time.Time, mention string) message {
 	return m
 }
 
+// report draws a card that only tells something: the summary of every alert is a line. It has no end and nothing to mute, so it
+// looks the same after its alerts are over.
+func report(c *card, l *language, title string) message {
+	first := c.Alerts[0]
+	head := "## 🔵 " + plain(title, 200)
+	if d := first.Annotations["description"]; d != "" {
+		head += "\n" + plain(d, 500)
+	}
+	lines := make([]string, 0, len(c.Alerts))
+	for _, a := range c.Alerts {
+		lines = append(lines, "• "+plain(cmp.Or(a.Annotations["summary"], a.name(l)), 200))
+	}
+	slices.Sort(lines)
+	left := room - size(head)
+	for i, s := range lines {
+		if left -= size(s) + 1; left < 0 {
+			lines = lines[:i]
+			break
+		}
+	}
+	if c.Total > len(lines) {
+		lines = append(lines, fmt.Sprintf(l.more, c.Total-len(lines)))
+	}
+	parts := []component{text(head), {Type: typeSeparator}, text(strings.Join(lines, "\n")), text("🕑 " + stamp(c.Start, "f"))}
+	if row := links(first, l); len(row) > 0 {
+		parts = append(parts, component{Type: typeRow, Components: row})
+	}
+	return message{Flags: flagComponents | flagSilent, Mentions: mentions{Parse: []string{}},
+		Components: []component{{Type: typeContainer, Accent: blue, Components: append(parts, text("-# "+l.told))}}}
+}
+
 var noTicks = strings.NewReplacer("`", "'", "\n", " ", "\r", "")
 
-// objects lists what is broken now and what is over.
-func objects(c *card, l *language) string {
+// objects lists what is broken now and what is over, in at most left characters.
+func objects(c *card, l *language, left int) string {
 	var now, done []string
 	if len(c.Alerts) == 0 {
 		return ""
 	}
-	main := c.Alerts[0].name(l)
+	main, limit, listed := c.Alerts[0].name(l), shown, 0
+	if c.info() {
+		limit = maxKept
+	}
 	for i, a := range c.Alerts {
-		if i == shown {
+		if i == limit {
 			break
 		}
 		line := ""
@@ -200,20 +253,27 @@ func objects(c *card, l *language) string {
 			list, mark = &done, "✅ "
 		} else if a.critical() {
 			mark = "🔴 "
+		} else if a.info() {
+			mark = "🔵 "
 		}
 		if len(c.Alerts) == 1 && c.open() {
 			mark = "" // the headline has it
 		}
-		if line = mark + line; !slices.Contains(*list, line) {
+		line = mark + line
+		if !slices.Contains(*list, line) {
+			if left -= size(line) + 1; left < 0 {
+				break
+			}
 			*list = append(*list, line)
 		}
+		listed = i + 1
 	}
 	if len(now) > 0 && len(done) > 0 {
 		now = append(append([]string{"**" + l.now + "**"}, now...), "**"+l.done+"**")
 	}
 	lines := append(now, done...)
-	if c.Total > shown {
-		lines = append(lines, fmt.Sprintf(l.more, c.Total-shown))
+	if c.Total > listed {
+		lines = append(lines, fmt.Sprintf(l.more, c.Total-listed))
 	}
 	return strings.Join(lines, "\n")
 }

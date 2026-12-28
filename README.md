@@ -19,6 +19,7 @@ per outage, with buttons that mute it.
 |---|---|
 | Critical alert | red card, calls the owner |
 | Other alert | yellow card in its own channel, without sound |
+| Alert with `severity: info` | blue card in the same channel as the warnings; it lists all its alerts (up to 30), other cards the first 8 |
 | The group changes | the same card is edited; a new critical alert also calls |
 | A warning group turns critical | the yellow card is replaced by a red one |
 | Everything is over | the card turns green and shows how long it took; after a critical outage a short note |
@@ -29,6 +30,22 @@ has to be reachable from the internet. If Discord does not take a message, Alert
 
 With `lang: ru` the usual alerts of kube-prometheus-stack and awesome-prometheus-alerts get a Russian name and a hint ([texts/ru.txt](texts/ru.txt)); alerts
 it does not know keep their own text.
+
+### Reports
+
+An alert with `severity: info` and the annotation `report` is a report, for example on the backups of the day: `report` is the headline
+of the card, the `summary` of every alert one line, sorted. A report has no buttons and does not change when its alerts are over.
+
+```yaml
+- alert: BackupReport
+  expr: backup_age_seconds and on () (time() - backup_run_timestamp_seconds < 3600)
+  labels: {severity: info}
+  annotations:
+    report: Daily backups
+    summary: "{{ $labels.target }}: newest copy {{ $value | humanizeDuration }} old"
+```
+
+Give it a route with `group_by: [alertname]`, so that it is one card.
 
 ## Install
 
