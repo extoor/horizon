@@ -4,6 +4,7 @@
 
 - An alert with the label `certificate` is named by its certificate.
 - `lang: ru` knows alerts on cert-manager certificates, TLS checks, blackbox-exporter and Traefik.
+- The short messages "over" and "new in this outage" are cards too, in green and red.
 
 ## 0.4.2 (2026-12-28)
 

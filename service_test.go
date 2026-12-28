@@ -140,10 +140,10 @@ func TestOutageIsOneMessage(t *testing.T) {
 	}
 	w.must(w.notify("firing", w.alert("a", "critical", "firing"), w.alert("b", "critical", "firing"))) // it grew: edit and call
 	w.expect("PATCH channels/loud/messages/m1", "POST channels/loud/messages")
-	w.contains("New in this outage: summary b", `"users":["7"]`)
+	w.contains("New in this outage: summary b", `"users":["7"]`, fmt.Sprintf(`"accent_color":%d`, red))
 	w.must(w.notify("resolved", w.alert("a", "critical", "resolved"), w.alert("b", "critical", "resolved")))
 	w.expect("PATCH channels/loud/messages/m1", "POST channels/loud/messages")
-	w.contains("Over: summary a (1 h 48 min)")
+	w.contains("Over: summary a (1 h 48 min)", fmt.Sprintf(`"accent_color":%d`, green))
 	if !strings.Contains(w.bodies[len(w.bodies)-2], fmt.Sprint(green)) || strings.Contains(w.bodies[len(w.bodies)-2], "mute") {
 		t.Fatal("the closed card is not green or still has buttons")
 	}

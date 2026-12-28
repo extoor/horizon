@@ -218,12 +218,13 @@ func objects(c *card, l *language) string {
 	return strings.Join(lines, "\n")
 }
 
-func note(s, mention string) message {
+// note is a card of one line: an edit makes no sound, so what must be heard comes as a message of its own.
+func note(s, mention string, color int) message {
 	m := message{Flags: flagComponents, Mentions: mentions{Parse: []string{}}}
 	if mention != "" {
 		s = "<@" + mention + "> " + s
 		m.Mentions.Users = []string{mention}
 	}
-	m.Components = []component{text(s)}
+	m.Components = []component{{Type: typeContainer, Accent: color, Components: []component{text(s)}}}
 	return m
 }

@@ -127,7 +127,7 @@ func TestPictures(t *testing.T) {
 		data := pictures[channel]{
 			{x.loud, []shownMessage{show(start, render(node, l, now, "1"))}},
 			{x.later, []shownMessage{show(start, render(&over, l, now, "")),
-				show(over.End, note(fmt.Sprintf(l.over, plain(node.Alerts[0].title(l), 200), l.duration(over.End.Sub(start))), ""))}},
+				show(over.End, note(fmt.Sprintf(l.over, plain(node.Alerts[0].title(l), 200), l.duration(over.End.Sub(start))), "", green))}},
 			{x.quiet, []shownMessage{show(start, render(disks, l, now, ""))}},
 		}
 		f, err := os.Create(filepath.Join(dir, "cards-"+name+".html"))

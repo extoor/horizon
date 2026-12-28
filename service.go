@@ -97,7 +97,7 @@ func (s *service) notify(ctx context.Context, n notification) error {
 		for _, a := range news {
 			titles = append(titles, plain(a.title(s.lang), 150))
 		}
-		if _, err := s.chat.send(ctx, c.Channel, note(cut(fmt.Sprintf(s.lang.added, strings.Join(titles, "; ")), 1500), s.owner())); err != nil {
+		if _, err := s.chat.send(ctx, c.Channel, note(cut(fmt.Sprintf(s.lang.added, strings.Join(titles, "; ")), 1500), s.owner(), red)); err != nil {
 			return err
 		}
 		c.announced(news)
@@ -162,7 +162,7 @@ func (s *service) finish(ctx context.Context, c *card, n *notification) error {
 	slog.Info("card closed", "card", c.ID, "lasted", c.End.Sub(c.Start).Round(time.Second))
 	if c.Critical {
 		over := fmt.Sprintf(s.lang.over, plain(c.Alerts[0].title(s.lang), 200), s.lang.duration(c.End.Sub(c.Start)))
-		if _, err := s.chat.send(ctx, c.Channel, note(over, "")); err != nil {
+		if _, err := s.chat.send(ctx, c.Channel, note(over, "", green)); err != nil {
 			slog.Warn("closing note not sent", "card", c.ID, "err", err)
 		}
 	}
