@@ -50,7 +50,7 @@ func object(a alert) string {
 	name, spaced := "", true
 	pod := a.Labels["pod"]
 	state, host := strings.Contains(pod, "kube-state-metrics"), strings.Contains(pod, "node-exporter")
-	for _, l := range []string{"job_name", "persistentvolumeclaim", "statefulset", "deployment", "daemonset", "horizontalpodautoscaler", "pod", "node", "instance", "service"} {
+	for _, l := range []string{"certificate", "job_name", "persistentvolumeclaim", "statefulset", "deployment", "daemonset", "horizontalpodautoscaler", "pod", "node", "instance", "service"} {
 		v := a.Labels[l]
 		// these only report: the pod of an exporter is not what is broken, for node-exporter it is its host
 		if v == "" || l == "pod" && (state || host) || state && (l == "instance" || l == "service") {

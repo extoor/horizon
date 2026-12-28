@@ -208,3 +208,14 @@ PrometheusTsdbReloadFailures|Prometheus не может прочитать св�
 PrometheusTsdbWalCorruptions|Повреждён журнал Prometheus|Часть последних метрик могла пропасть. Проверь диск.
 PrometheusTsdbWalTruncationsFailed|Prometheus не может укоротить свой журнал|Он будет расти. Проверь диск и лог.
 PrometheusTimeseriesCardinality|В Prometheus слишком много рядов метрик|Он ест память. Ищи метрику с меняющимися метками.
+CertManagerCertificateExpiresSoon|Сертификат скоро закончится и не продлён|Срок продления прошёл. Смотри kubectl describe certificate и лог cert-manager.
+CertManagerCertificateExpiresVerySoon|Сертификат вот-вот закончится и не продлён|Осталось меньше трёх дней. Смотри kubectl describe certificate и лог cert-manager.
+CertManagerCertificateExpired|Сертификат закончился|Браузеры и программы не доверяют этому адресу. Смотри kubectl describe certificate.
+CertManagerCertificateNotReady|Сертификат не выпускается|Уже полчаса не готов. Смотри kubectl describe certificate, его Order и Challenge.
+CertManagerAbsent|cert-manager не отвечает|Сертификаты не продлеваются. Проверь его поды.
+TLSCertificateExpiresSoon|Скоро закончится сертификат сервиса|Автоматическое продление, похоже, не сработало.
+TLSCertificateExpiresVerySoon|Сертификат сервиса вот-вот закончится|Осталось меньше трёх дней. Продли его.
+TLSCertificateExpired|Сертификат сервиса закончился|Программы и браузеры не доверяют этому адресу. Продли его.
+TLSProbeFailed|Не удаётся проверить сертификат сервиса|Хост не отвечает, порт закрыт или сертификат неверный.
+BlackboxExporterDown|Не работает проверка сертификатов и сайтов|Проверь под blackbox-exporter.
+TraefikDown|Traefik не отвечает мониторингу|Если он не работает, сайты за ним недоступны. Проверь под и его ноду.

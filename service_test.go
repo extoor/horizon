@@ -432,6 +432,7 @@ func TestTitleNamesTheObject(t *testing.T) {
 		summary, want string
 		labels        map[string]string
 	}{
+		{"Certificate is not Ready", "Certificate is not Ready · shop/tls", map[string]string{"namespace": "shop", "certificate": "tls"}},
 		{"Job failed to complete.", "Job failed to complete · shop/backup-1", map[string]string{"namespace": "shop", "job_name": "backup-1", "pod": ksm, "instance": "10.0.0.1:8080"}},
 		{"Host is running out of memory.", "Host is running out of memory · worker-1", map[string]string{"instance": "worker-1", "job": "node-exporter"}},
 		{"Node worker-3 does not answer", "Node worker-3 does not answer", map[string]string{"node": "worker-3"}},

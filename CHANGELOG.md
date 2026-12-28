@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3 (2026-12-28)
+
+- An alert with the label `certificate` is named by its certificate.
+- `lang: ru` knows alerts on cert-manager certificates, TLS checks, blackbox-exporter and Traefik.
+
 ## 0.4.2 (2026-12-28)
 
 - A loud card no longer says its name twice: the line above the card is gone, the mention is in the small print.
