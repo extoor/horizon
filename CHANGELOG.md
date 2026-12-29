@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 (2026-12-29)
+
+- `lang: ru` knows `KubeAPIWritesSlow` and `KubeDatastorePacketLoss`.
+
 ## 0.5.0 (2026-12-28)
 
 - Alerts with `severity: info` get a blue card that lists all of them (up to 30), not the first 8.

@@ -57,6 +57,8 @@ KubeAggregatedAPIErrors|Дополнительный API Kubernetes отвеча
 KubeAggregatedAPIDown|Дополнительный API Kubernetes не работает|Чаще всего это metrics-server.
 KubeAPIDown|API Kubernetes недоступен|Кластером нельзя управлять, но запущенные поды продолжают работать.
 KubeAPIWritesFailing|API Kubernetes не может записывать изменения|Кластером нельзя управлять. Чаще всего причина в базе кластера: проверь, нет ли в ней зависшей транзакции.
+KubeAPIWritesSlow|API Kubernetes медленно записывает изменения|Контроллеры и сам API могут перезапускаться. Проверь базу кластера и связь с ней.
+KubeDatastorePacketLoss|Управляющие ноды теряют пакеты|Скорее всего, плохая связь с базой кластера: проверь сеть, туннель и провайдера.
 KubeAPIServerSilent|Отвечают не все серверы API Kubernetes|Проверь управляющие ноды и базу кластера.
 KubeAPIInstanceUnreachable|Не отвечает один из серверов API Kubernetes|Проверь управляющую ноду.
 KubeAPITerminatedRequests|API Kubernetes обрывает часть запросов|Он перегружен.

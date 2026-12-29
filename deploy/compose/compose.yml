@@ -4,7 +4,7 @@
 # .env: HORIZON_USER, HORIZON_CRITICAL_CHANNEL, HORIZON_WARNING_CHANNEL
 services:
   horizon:
-    image: ghcr.io/extoor/horizon:0.5.0
+    image: ghcr.io/extoor/horizon:0.5.1
     container_name: horizon
     restart: unless-stopped
     user: ${HORIZON_USER:-65532:65532}
